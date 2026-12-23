@@ -2,7 +2,7 @@
 // Only this app's own files (and its web font) are cached here. Live data such as satellite orbits and the
 // launch schedule is fetched fresh, and the app keeps its own dated copy of it.
 // The names start with night-sky-pro so that the first Night Sky app, which can be installed from the same site, keeps its own copy.
-const CACHE = 'night-sky-pro-v38';
+const CACHE = 'night-sky-pro-v39';
 const FILES = ['./', 'index.html', 'manifest.webmanifest',
   'js/app.js', 'js/astro.js', 'js/render.js', 'js/overlay.js', 'js/data.js', 'js/wmm.js', 'js/tz.js', 'js/horizon.js', 'js/i18n.js',
   'js/lang/es.js', 'js/lang/fr.js', 'js/lang/de.js', 'js/lang/it.js', 'js/lang/pt.js', 'js/lang/ja.js', 'js/lang/zh.js',
