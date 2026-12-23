@@ -648,6 +648,13 @@ function issCloseUp() {
 
 // ---------------- search ----------------
 let index = null;
+// α¹ Cen is also written Alpha Centauri or Alpha Cen: the Greek letter's name with the Latin genitive of the constellation
+const GREEK = Object.fromEntries('α Alpha,β Beta,γ Gamma,δ Delta,ε Epsilon,ζ Zeta,η Eta,θ Theta,ι Iota,κ Kappa,λ Lambda,μ Mu,ν Nu,ξ Xi,ο Omicron,π Pi,ρ Rho,σ Sigma,τ Tau,υ Upsilon,φ Phi,χ Chi,ψ Psi,ω Omega'.split(',').map(x => x.split(' ')));
+const GENITIVE = Object.fromEntries('And Andromedae|Ant Antliae|Aps Apodis|Aqr Aquarii|Aql Aquilae|Ara Arae|Ari Arietis|Aur Aurigae|Boo Bootis|Cae Caeli|Cam Camelopardalis|Cnc Cancri|CVn Canum Venaticorum|CMa Canis Majoris|CMi Canis Minoris|Cap Capricorni|Car Carinae|Cas Cassiopeiae|Cen Centauri|Cep Cephei|Cet Ceti|Cha Chamaeleontis|Cir Circini|Col Columbae|Com Comae Berenices|CrA Coronae Australis|CrB Coronae Borealis|Crv Corvi|Crt Crateris|Cru Crucis|Cyg Cygni|Del Delphini|Dor Doradus|Dra Draconis|Equ Equulei|Eri Eridani|For Fornacis|Gem Geminorum|Gru Gruis|Her Herculis|Hor Horologii|Hya Hydrae|Hyi Hydri|Ind Indi|Lac Lacertae|Leo Leonis|LMi Leonis Minoris|Lep Leporis|Lib Librae|Lup Lupi|Lyn Lyncis|Lyr Lyrae|Men Mensae|Mic Microscopii|Mon Monocerotis|Mus Muscae|Nor Normae|Oct Octantis|Oph Ophiuchi|Ori Orionis|Pav Pavonis|Peg Pegasi|Per Persei|Phe Phoenicis|Pic Pictoris|Psc Piscium|PsA Piscis Austrini|Pup Puppis|Pyx Pyxidis|Ret Reticuli|Sge Sagittae|Sgr Sagittarii|Sco Scorpii|Scl Sculptoris|Sct Scuti|Ser Serpentis|Sex Sextantis|Tau Tauri|Tel Telescopii|Tri Trianguli|TrA Trianguli Australis|Tuc Tucanae|UMa Ursae Majoris|UMi Ursae Minoris|Vel Velorum|Vir Virginis|Vol Volantis|Vul Vulpeculae'.split('|').map(x => [x.slice(0, 3), x.slice(4)]));
+function bayerName(desig) {
+  const m = /^([α-ω])[¹²³⁴-⁹]* (\w{3})$/u.exec(desig || '');
+  return m && GREEK[m[1]] && GENITIVE[m[2]] ? { full: GREEK[m[1]] + ' ' + GENITIVE[m[2]], short: GREEK[m[1]] + ' ' + m[2], sym: m[1] + ' ' + m[2] } : null;
+}
 function buildIndex() {
   index = [];
   const sky = st.sky;
@@ -660,7 +667,7 @@ function buildIndex() {
   for (const c of D.western || []) index.push({ name: c.name, sub: consSub(c), key: (c.name + ' ' + c.en + ' ' + t(c.en) + ' ' + c.id).toLowerCase(), alt: [c.en.toLowerCase(), t(c.en).toLowerCase()], sel: { kind: 'cons', o: c }, rank: -5 });
   for (const a of D.ast || []) index.push({ name: t(a.name), sub: astSub(a), key: (a.name + ' ' + t(a.name) + ' ' + a.alt + ' ' + t('Asterism')).toLowerCase(), sel: { kind: 'ast', o: a }, rank: -4 });
   const astNames = new Set((D.ast || []).map(a => a.name.replace(/’/g, "'").toLowerCase()));
-  for (const i of D.stars.named) { const m = D.stars.meta.get(i); index.push({ name: m.name, sub: t('Star') + (m.desig ? ' · ' + m.desig : ''), key: (m.name + ' ' + (m.desig || '')).toLowerCase(), sel: { kind: 'star', i }, rank: D.stars.mag[i] }); }
+  for (const i of D.stars.named) { const m = D.stars.meta.get(i), b = bayerName(m.desig); index.push({ name: m.name, sub: t('Star') + (m.desig ? ' · ' + m.desig : ''), aka: b?.full, key: [m.name, m.desig, b?.full, b?.short, b?.sym].filter(Boolean).join(' ').toLowerCase(), alt: b ? [b.full, b.short, b.sym].map(x => x.toLowerCase()) : undefined, sel: { kind: 'star', i }, rank: D.stars.mag[i] }); }
   if (sat.list.length) index.push(...satSearchEntries());
   for (const o of D.dso || []) if ((o.name || /^M\d/.test(o.id) || o.mag < 9) && !astNames.has((o.name || '').toLowerCase())) index.push({ name: o.label, sub: [o.name ? o.id : '', t(o.kind)].filter(Boolean).join(' · '), key: (o.label + ' ' + o.id + ' ' + o.id.replace(' ', '') + ' ' + (o.alt || '')).toLowerCase(), sel: { kind: 'dso', o }, rank: (o.mag ?? 9) });
 }
@@ -681,7 +688,7 @@ function search(q) {
     const alt = Math.asin(clamp(mvec(st.sky.toEnu, dir)[2], -1, 1)) * R2D;
     const li = document.createElement('li'), b = document.createElement('button');
     const s1 = document.createElement('span'); s1.textContent = r.name;
-    const s2 = document.createElement('small'); s2.textContent = `${r.sub} · ${alt > 0 ? t('up {d}°', { d: Math.round(alt) }) : t('below horizon')}`;
+    const s2 = document.createElement('small'); s2.textContent = `${r.sub}${r.aka && q && !r.name.toLowerCase().includes(q) && r.aka.toLowerCase().includes(q) ? ' · ' + r.aka : ''} · ${alt > 0 ? t('up {d}°', { d: Math.round(alt) }) : t('below horizon')}`;
     b.append(s1, s2);
     const isT = st.target && st.target.key === selKey(sel);
     if (isT) { b.classList.add('hl'); const x = document.createElement('em'); x.textContent = t('Highlighted · tap to remove'); b.append(x); }
