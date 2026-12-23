@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Night Sky</title>
+<meta name="claude:search" content="A full-screen, zoomable night sky app for phones showing the real stars, planets, Moon, constellations and galaxies for your time and place. Point the phone at the sky or drag and pinch to explore, with toggles for names, lines, satellites, rocket launch paths and hand-coloured historical constellation artwork. A Tonight screen lists what is up, space station passes, upcoming rocket launches and sky events, with alerts and a time slider. A planetarium or stargazing app.">
+<meta name="theme-color" content="#03050b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Sky Pro">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#03050b;--ink:#e8edf7;--dim:#9aa6bd;--glass:rgba(12,17,30,.72);--line:rgba(160,185,230,.16);--acc:#7fd0ff;--warm:#ffd27a;
+  --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:16px/1.45 Jost,system-ui,-apple-system,sans-serif;overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none}
+canvas,video{position:fixed;inset:0;width:100vw;height:100vh;width:100dvw;height:100dvh;display:block}
+#cam{object-fit:cover;background:#000;display:none;transform-origin:50% 50%}
+#sky{z-index:1}#ov{z-index:2}
+#red{position:fixed;inset:0;z-index:50;pointer-events:none;background:#ff2a1a;mix-blend-mode:multiply;display:none}
+body.red #red{display:block}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.glass{background:var(--glass);-webkit-backdrop-filter:blur(14px) saturate(1.2);backdrop-filter:blur(14px) saturate(1.2);border:1px solid var(--line)}
+#ui{position:fixed;inset:0;z-index:10;pointer-events:none;transition:opacity .25s}
+#ui>*{pointer-events:auto}
+body.noui #ui{opacity:0;visibility:hidden}
+.top{position:absolute;top:calc(var(--st) + 10px);left:calc(var(--sl) + 10px);right:calc(var(--sr) + 10px);display:flex;justify-content:space-between;align-items:flex-start;gap:8px;pointer-events:none}
+.top>*{pointer-events:auto}
+.seg{display:flex;border-radius:24px;padding:3px}
+.seg button{height:40px;padding:0 14px;border-radius:20px;display:flex;align-items:center;gap:7px;font-size:15px;font-weight:500;color:var(--dim)}
+.seg button[aria-pressed=true]{background:rgba(127,208,255,.16);color:var(--ink)}
+.seg svg{width:18px;height:18px}
+.seg button{white-space:nowrap}
+.seg.compact button{padding:0 12px}
+.seg.compact button span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.tools{display:flex;gap:8px}
+.ib{width:46px;height:46px;border-radius:50%;display:grid;place-items:center}
+.ib svg{width:21px;height:21px}
+.ib[aria-pressed=true]{color:var(--acc)}
+#hud{position:absolute;left:calc(var(--sl) + 12px);bottom:calc(var(--sb) + 12px);font-size:13px;line-height:1.4;color:var(--dim);padding:7px 12px;border-radius:12px;max-width:70vw}
+#hud b{color:var(--ink);font-weight:500}
+#hud .off{color:var(--warm)}
+#zoom{position:absolute;right:calc(var(--sr) + 12px);bottom:calc(var(--sb) + 12px);display:flex;flex-direction:column;border-radius:23px;overflow:hidden}
+#zoom button{width:46px;height:46px;display:grid;place-items:center;font-size:24px;font-weight:400}
+#zoom button+button{border-top:1px solid var(--line)}
+#point{position:absolute;left:50%;transform:translateX(-50%);top:calc(50% + 34px);font-size:14px;color:var(--ink);padding:4px 12px;border-radius:14px;white-space:nowrap;display:none}
+.sheet{z-index:3;position:absolute;left:0;right:0;bottom:0;margin:0 auto;max-width:520px;max-height:min(78vh,720px);overflow:auto;border-radius:22px 22px 0 0;padding:6px 18px calc(var(--sb) + 22px);transform:translateY(105%);transition:transform .28s cubic-bezier(.2,.8,.2,1);touch-action:pan-y;-webkit-user-select:none}
+.sheet.open{transform:none}
+.sheet header{position:sticky;top:-6px;display:flex;justify-content:space-between;align-items:center;padding:12px 0 8px;background:linear-gradient(rgba(12,17,30,.96) 70%,rgba(12,17,30,0));z-index:1}
+.sheet h2{margin:0;font-size:22px;font-weight:500;line-height:1.05}
+.sheet h3{margin:18px 0 8px;font-size:14px;font-weight:500;color:var(--dim)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:40px;padding:8px 14px;border-radius:20px;border:1px solid var(--line);font-size:15px;color:var(--dim);display:flex;align-items:center;gap:8px}
+.chip::before{content:"";width:9px;height:9px;border-radius:50%;border:1.5px solid currentColor;opacity:.7}
+.chip[aria-pressed=true]{color:var(--ink);background:rgba(127,208,255,.12);border-color:rgba(127,208,255,.45)}
+.chip[aria-pressed=true]::before{background:var(--c,var(--acc));border-color:var(--c,var(--acc));opacity:1}
+.sub3{font-size:13px;color:var(--dim);margin:12px 2px 6px;letter-spacing:.02em}
+.chip[hidden]{display:none}
+.swatches .chip::before{width:14px;height:14px;border:0;opacity:1;background:var(--sw)}
+.swatches .chip[aria-pressed=true]::before{background:var(--sw)}
+.row{display:flex;align-items:center;gap:12px;margin:6px 0}
+.row label{flex:0 0 132px;font-size:15px;color:var(--dim)}
+.row input[type=range]{flex:1;accent-color:var(--acc);height:36px}
+.row output{width:44px;text-align:right;font-size:14px;color:var(--dim)}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.btn{min-height:42px;padding:0 15px;border-radius:21px;border:1px solid var(--line);font-size:15px;background:rgba(255,255,255,.04)}
+.btn.pri{background:var(--acc);color:#04121d;border-color:transparent;font-weight:600}
+input[type=number],input[type=datetime-local],input[type=search]{font:inherit;font-size:16px;color:var(--ink);background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:12px;height:44px;padding:0 12px;width:100%}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.note{font-size:13px;color:var(--dim);margin:8px 0 0}
+#results{list-style:none;margin:10px 0 0;padding:0}
+/* Search opens at the top of the screen, so the on-screen keyboard never covers the search box: the box stays put
+   and the results scroll under it, ending above the keyboard where the browser reports its height (--vvh). */
+#search{top:calc(var(--st) + 8px);bottom:auto;border-radius:22px;padding:6px 18px 12px;display:flex;flex-direction:column;overflow:hidden;
+  max-height:min(calc(var(--vvh,100vh) - var(--st) - 16px),720px);transform:translateY(calc(-100% - var(--st) - 20px))}
+#search.open{transform:none}
+#search #results{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
+#results li button{width:100%;display:flex;justify-content:space-between;gap:10px;padding:11px 4px;border-bottom:1px solid var(--line);text-align:left;font-size:16px}
+#results small{color:var(--dim);font-size:13px;white-space:nowrap}
+#info{position:absolute;left:50%;bottom:calc(var(--sb) + 74px);transform:translate(-50%,20px);width:min(92vw,380px);border-radius:18px;padding:14px 16px;opacity:0;pointer-events:none;transition:.2s}
+#info.open{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+#info h4{margin:0;font-size:22px;font-weight:500;line-height:1.1}
+#info .sub{color:var(--dim);font-size:14px;margin:2px 0 8px}
+#info dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 14px;margin:0;font-size:14px}
+#info dt{color:var(--dim)}#info dd{margin:0;white-space:pre-line}
+#info .acts{display:flex;gap:8px;margin-top:10px}
+#info .x{position:absolute;top:6px;right:6px}
+#tgtPill{position:absolute;left:50%;transform:translateX(-50%);top:calc(var(--st) + 66px);display:flex;align-items:center;border-radius:20px;height:36px;padding:0 2px 0 4px;color:#7fe0ff;font-size:14px;font-weight:500;max-width:70vw}
+#tgtPill[hidden]{display:none}
+#tgtName{padding:0 6px 0 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:6px;height:36px}
+#tgtName::before{content:"";width:9px;height:9px;border-radius:50%;border:2px solid currentColor;flex:none}
+#tgtX{width:34px;height:34px;display:grid;place-items:center;border-radius:50%;color:var(--ink)}
+#tgtX svg{width:16px;height:16px}
+#results li button.hl{color:#7fe0ff;flex-wrap:wrap}
+#results li button.hl em{flex-basis:100%;font-style:normal;font-size:12px;color:var(--dim)}
+#iTrack.on{border-color:rgba(127,224,255,.5);color:#7fe0ff}
+#toast{position:absolute;left:50%;top:calc(var(--st) + 110px);transform:translateX(-50%);width:max-content;max-width:88vw;padding:9px 14px;border-radius:14px;font-size:14px;opacity:0;transition:opacity .3s;pointer-events:none;text-align:center}
+#toast.on{opacity:1}
+#showui{position:fixed;z-index:20;right:calc(var(--sr) + 14px);top:calc(var(--st) + 12px);width:46px;height:46px;border-radius:50%;display:grid;place-items:center;opacity:0;pointer-events:none;transition:opacity .3s}
+#showui.on{opacity:.85;pointer-events:auto}
+#showui svg{width:21px;height:21px}
+#splash{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:24px;background:radial-gradient(120% 80% at 50% 100%,#0d1630 0%,#03050b 62%);transition:opacity .5s}
+#splash.gone{opacity:0;pointer-events:none}
+.sp{width:min(100%,400px);text-align:center}
+.sp h1{font-size:48px;font-weight:500;line-height:1.05;margin:0 0 10px}
+.sp p{color:var(--dim);margin:0 0 26px;font-size:17px}
+.bar{height:4px;border-radius:2px;background:rgba(255,255,255,.08);overflow:hidden;margin:0 auto 10px;width:70%}
+.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
+#prog{font-size:13px;color:var(--dim);min-height:20px;margin-bottom:18px}
+.sp .btns{justify-content:center}
+.sp .btn{min-height:50px;padding:0 22px;font-size:17px}
+.sp .btn[disabled]{opacity:.4}
+.orbit{width:120px;height:120px;margin:0 auto 22px;position:relative}
+.orbit i{position:absolute;border-radius:50%;background:#fff}
+#toast.act{pointer-events:auto;cursor:pointer;border-color:rgba(127,208,255,.45)}
+#toast.act::after{content:" ›";color:var(--acc)}
+#hud{cursor:pointer}
+#hud .tm{border-bottom:1px dashed rgba(154,166,189,.55)}
+body.tb #hud{display:none}
+body.tb #info{bottom:calc(var(--sb) + 176px)}
+.tn-shift{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:8px 12px;margin:2px 0 6px;border-radius:12px;background:rgba(255,210,122,.1);border:1px solid rgba(255,210,122,.3);font-size:14px;color:#ffe1a8}
+/* Tonight */
+.sheet.tall{max-height:min(88vh,860px)}
+.sheet header.wrap{flex-wrap:wrap;row-gap:10px}
+.tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;flex-basis:100%;padding-bottom:2px}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{flex:1 0 auto;height:36px;padding:0 12px;border-radius:18px;font-size:14px;color:var(--dim);border:1px solid transparent;white-space:nowrap}
+.tabs button[aria-selected=true]{color:var(--ink);background:rgba(127,208,255,.14);border-color:rgba(127,208,255,.4)}
+.tn-sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:4px}
+.tn-c{padding:9px 10px;border-radius:12px;background:rgba(255,255,255,.045);border:1px solid var(--line)}
+.tn-c small{display:block;font-size:12px;color:var(--dim)}
+.tn-c b{font-weight:500;font-size:15px;line-height:1.25;display:block}
+.tn-item{padding:12px 0;border-bottom:1px solid var(--line)}
+.tn-item.hl{background:linear-gradient(90deg,rgba(255,210,122,.07),transparent 70%);margin:0 -18px;padding:12px 18px}
+.tn-item.hl .tn-h b{color:#ffe1a8}
+.tn-item.dim{opacity:.6}
+.tn-h{display:flex;align-items:center;gap:9px;margin-bottom:3px}
+.tn-h b{font-weight:500;font-size:16px;flex:1;line-height:1.25}
+.tn-l{font-size:14px;color:var(--dim);line-height:1.4}
+.tn-l:first-of-type{color:#c9d3e6}
+.tn-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+.btn.sm{min-height:34px;padding:0 12px;border-radius:17px;font-size:14px}
+.btn.on{border-color:rgba(127,224,255,.5);color:#7fe0ff}
+.tn-badge{font-size:11px;padding:2px 8px;border-radius:10px;border:1px solid var(--line);color:var(--dim);text-transform:uppercase;letter-spacing:.04em;white-space:nowrap}
+.tn-badge.go{color:#8ef0b0;border-color:rgba(142,240,176,.5)}
+.tn-badge.tbc{color:#ffd27a;border-color:rgba(255,210,122,.45)}
+.tn-link{display:block;width:100%;text-align:left;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px;color:var(--acc)}
+.tn-ic{width:22px;height:22px;flex:none;background:var(--ic,#9aa6bd);-webkit-mask:var(--m) center/contain no-repeat;mask:var(--m) center/contain no-repeat}
+.tn-ic.planet{--ic:#ffd27a;--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.7'%3E%3Ccircle cx='12' cy='12' r='5.5'/%3E%3Cpath d='M4.5 15.5C1.5 18 2 20 5 19.6c3-.4 8-3 11.5-6.2S21.6 6.5 19.4 5.6c-1-.4-2.4.1-3.9 1'/%3E%3C/svg%3E")}
+.tn-ic.iss{--ic:#ffe6a8;--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23000'%3E%3Crect x='1' y='4' width='5' height='16' rx='.6'/%3E%3Crect x='18' y='4' width='5' height='16' rx='.6'/%3E%3Crect x='6' y='11' width='12' height='2'/%3E%3Crect x='9.5' y='8' width='5' height='8' rx='1'/%3E%3C/svg%3E")}
+.tn-ic.sat{--ic:#9fe0ff;--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23000'%3E%3Crect x='9' y='9' width='6' height='6' rx='1' transform='rotate(45 12 12)'/%3E%3Crect x='2' y='4' width='6' height='5' transform='rotate(45 5 6.5)'/%3E%3Crect x='16' y='15' width='6' height='5' transform='rotate(45 19 17.5)'/%3E%3C/svg%3E")}
+.tn-ic.rocket{--ic:#ffb36b;--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23000'%3E%3Cpath d='M12 1.5c2.6 2 4 5.2 4 8.8v5.2l2.5 2.4v2.6l-4-1.6h-5l-4 1.6v-2.6L8 15.5v-5.2c0-3.6 1.4-6.8 4-8.8Z'/%3E%3Cpath d='M10 19.8h4l-2 3.2Z'/%3E%3C/svg%3E")}
+.tn-ic.meteor{--ic:#c9b6ff;--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M3 3l11 11M8 2l9 9M2 8l9 9'/%3E%3Ccircle cx='17.5' cy='17.5' r='3.2' fill='%23000'/%3E%3C/svg%3E")}
+.tn-ic.eclipse{--ic:#ff9d7a;--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23000'%3E%3Cpath d='M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 3.5a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13Z'/%3E%3C/svg%3E")}
+.tn-ic.conj{--ic:#ffd27a;--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23000'%3E%3Ccircle cx='8' cy='13' r='4.5'/%3E%3Ccircle cx='17' cy='8' r='2.6'/%3E%3C/svg%3E")}
+.tn-ic.moon0,.tn-ic.moon1,.tn-ic.moon2,.tn-ic.moon3,.tn-ic.moon{--ic:#f1ead8;--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23000'%3E%3Cpath d='M15 2.5A9.5 9.5 0 1 0 21.5 17 8 8 0 0 1 15 2.5Z'/%3E%3C/svg%3E")}
+.tn-ic.moon2{--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23000'%3E%3Ccircle cx='12' cy='12' r='9.5'/%3E%3C/svg%3E")}
+.tn-ic.moon0{--ic:#8d97ad;--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8'%3E%3Ccircle cx='12' cy='12' r='8.6'/%3E%3C/svg%3E")}
+.tn-ic.season{--ic:#9fe3c2;--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='4'/%3E%3Cpath d='M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1'/%3E%3C/svg%3E")}
+.tn-ic.bell{--ic:#7fd0ff;--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23000'%3E%3Cpath d='M12 2.5a6 6 0 0 0-6 6v4.2L4 16.5h16l-2-3.8V8.5a6 6 0 0 0-6-6ZM9.5 18.5a2.5 2.5 0 0 0 5 0Z'/%3E%3C/svg%3E")}
+#tnBody h3:first-child{margin-top:8px}
+#tnBody select{font:inherit;font-size:15px;color:var(--ink);background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:12px;height:40px;padding:0 10px}
+.tn-perm{margin-top:4px}
+/* time slider */
+#timebar{z-index:1;position:absolute;left:calc(var(--sl) + 10px);right:calc(var(--sr) + 68px);bottom:calc(var(--sb) + 10px);max-width:560px;border-radius:18px;padding:8px 10px 8px}
+#timebar[hidden]{display:none}
+.tb-top{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.tb-lab{text-align:center;line-height:1.2;flex:1}
+.tb-lab b{display:block;font-weight:500;font-size:15px}
+.tb-lab small{font-size:12px;color:var(--dim)}
+.tb-lab small.off{color:var(--warm)}
+#tbRange{width:100%;height:34px;accent-color:var(--warm);margin:2px 0 0;touch-action:pan-x}
+.tb-ticks{display:flex;justify-content:space-between;font-size:11px;color:var(--dim);margin:-4px 2px 4px}
+.tb-bot{display:flex;align-items:center;gap:6px}
+.tb-bot .ib{width:38px;height:38px}
+.tb-bot .ib svg{width:18px;height:18px}
+.tb-bot .ib[aria-pressed=true]{color:var(--warm);background:rgba(255,210,122,.12)}
+.tb-bot .sp{flex:1}
+/* first-run guide */
+#guide{position:fixed;inset:0;z-index:45}
+#guide[hidden]{display:none}
+#gRing{position:fixed;border-radius:28px;box-shadow:0 0 0 9999px rgba(1,3,9,.62);border:2px solid var(--acc);transition:all .35s cubic-bezier(.2,.8,.2,1);pointer-events:none}
+#gCard{position:fixed;left:50%;transform:translateX(-50%);width:min(90vw,360px);border-radius:18px;padding:16px 18px 12px;transition:top .35s cubic-bezier(.2,.8,.2,1)}
+#gCard h4{margin:0 0 4px;font-size:19px;font-weight:500}
+#gCard p{margin:0;color:#c9d3e6;font-size:15px}
+.g-foot{display:flex;align-items:center;gap:8px;margin-top:12px}
+.g-foot .dots{flex:1;display:flex;gap:5px}
+.g-foot .dots i{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.2)}
+.g-foot .dots i.on{background:var(--acc)}
+/* compass help */
+.fig8{display:grid;place-items:center;margin:4px 0 6px}
+.fig8 svg{width:220px;height:110px}
+.steps{margin:6px 0 4px;padding-left:22px;font-size:15px;color:#c9d3e6}
+.steps li{margin:6px 0}
+#chStatus b{color:var(--ink);font-weight:500}
+select.lang{font:inherit;font-size:16px;color:var(--ink);background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:12px;height:44px;padding:0 10px;width:100%}
+@media (prefers-reduced-motion:reduce){.sheet,#info,#ui,#splash{transition:none}}
+@media (min-width:700px){.sheet{border-radius:22px;bottom:16px}#search{top:16px;bottom:auto}}
+</style>
+</head>
+<body>
+<video id="cam" playsinline muted autoplay></video>
+<canvas id="sky"></canvas>
+<canvas id="ov"></canvas>
+<div id="red"></div>
+
+<div id="ui">
+  <div class="top">
+    <div class="seg glass" id="mode" role="group" aria-label="View mode" data-t-attr="aria-label">
+      <button data-m="follow" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg><span data-t>Point</span></button>
+      <button data-m="drag" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12m0-1.5v-2a1.5 1.5 0 0 1 3 0V12m0-1a1.5 1.5 0 0 1 3 0v4.5a6 6 0 0 1-6 6h-.5a6 6 0 0 1-4.8-2.4L4 15.5a1.6 1.6 0 0 1 2.4-2.1L8 15"/></svg><span data-t>Drag</span></button>
+    </div>
+    <div class="tools">
+      <button class="ib glass" id="bSearch" aria-label="Search" data-t-attr="aria-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></button>
+      <button class="ib glass" id="bLayers" aria-label="Layers and settings" data-t-attr="aria-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/></svg></button>
+      <button class="ib glass" id="bTonight" aria-label="Tonight: what’s up, passes, launches and events" data-t-attr="aria-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 3.5a8.5 8.5 0 1 0 6 13.9A7 7 0 0 1 14.5 3.5Z"/><path d="M19 3v4M17 5h4" stroke-width="1.6"/></svg></button>
+      <button class="ib glass" id="bHide" aria-label="Hide controls" data-t-attr="aria-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 12s3.5-6.5 9-6.5 9 6.5 9 6.5-3.5 6.5-9 6.5S3 12 3 12Z"/><circle cx="12" cy="12" r="2.8"/><path d="M4 20 20 4"/></svg></button>
+    </div>
+  </div>
+
+  <div id="hud" class="glass"></div>
+  <div id="zoom" class="glass"><button id="zin" aria-label="Zoom in" data-t-attr="aria-label">+</button><button id="zout" aria-label="Zoom out" data-t-attr="aria-label">−</button></div>
+  <div id="point" class="glass"></div>
+  <div id="tgtPill" class="glass" hidden><button id="tgtName" aria-label="Highlighted object" data-t-attr="aria-label"></button><button id="tgtX" aria-label="Remove highlight" data-t-attr="aria-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M7 7l10 10M17 7 7 17"/></svg></button></div>
+
+  <section class="sheet glass" id="layers" aria-label="Layers and settings" data-t-attr="aria-label">
+    <header><h2 data-t>Sky layers</h2><button class="ib" data-close aria-label="Close" data-t-attr="aria-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
+    <h3 data-t>Names</h3>
+    <div class="chips">
+      <button class="chip" data-k="nPlanets" style="--c:#ffd27a" data-t>Planets, Sun &amp; Moon</button>
+      <button class="chip" data-k="nStars" style="--c:#e4e8f2" data-t>Stars</button>
+      <button class="chip" data-k="nCons" style="--c:#8cacE8" data-t>Constellations</button>
+      <button class="chip" data-k="nGalaxies" style="--c:#d8b6ff" data-t>Galaxies</button>
+      <button class="chip" data-k="nNebulae" style="--c:#ff9db0" data-t>Nebulae</button>
+      <button class="chip" data-k="nClusters" style="--c:#9fe3c2" data-t>Star clusters</button>
+      <button class="chip" data-k="nSats" style="--c:#9fe0ff" data-t>Satellites</button>
+    </div>
+    <h3 data-t>Sky tradition</h3>
+    <div class="chips" id="skies"></div>
+    <p class="note" data-t>Changes the constellation lines, names and artwork. Tap the selected one again to turn it off.</p>
+    <div id="artOpts">
+      <div class="sub3" data-t>Colour</div>
+      <div class="chips swatches" id="artColors"></div>
+      <div class="row"><label for="r-artop" data-t>Artwork opacity</label><input type="range" id="r-artop" data-k="artOpacity" min="0.05" max="1" step="0.05"><output></output></div>
+      <p class="note" data-t>The artwork fades out as you zoom in closer than a 20° view, so close-ups stay clear and smooth.</p>
+      <p class="note" id="artCredit"></p>
+    </div>
+    <h3 data-t>Show</h3>
+    <div class="chips">
+      <button class="chip" data-k="lines" data-t>Constellation lines</button>
+      <button class="chip" data-k="bounds" data-t>Constellation borders</button>
+      <button class="chip" data-k="milkyway" data-t>Milky Way</button>
+      <button class="chip" data-k="dso" data-t>Galaxies &amp; nebulae</button>
+      <button class="chip" data-k="planets" data-t>Planets, Sun &amp; Moon</button>
+      <button class="chip" data-k="sats" data-t>Satellites &amp; ISS</button>
+      <button class="chip" data-k="launches" style="--c:#ffb36b" data-t>Rocket launch paths</button>
+      <button class="chip" data-k="compass" data-t>Compass &amp; horizon</button>
+      <button class="chip" data-k="gridAltAz" data-t>Alt-az grid</button>
+      <button class="chip" data-k="gridEq" data-t>Equatorial grid</button>
+      <button class="chip" data-k="faint" data-t>Faint star fields</button>
+      <button class="chip" data-k="camera" data-t>Camera view</button>
+      <button class="chip" data-k="red" style="--c:#ff5040" data-t>Red night vision</button>
+    </div>
+    <h3 data-t>Ground</h3>
+    <div class="chips" id="grounds"></div>
+    <div id="groundOpts">
+      <div class="row"><label for="r-ground" data-t>Ground opacity</label><input type="range" id="r-ground" data-k="groundOpacity" min="0.05" max="1" step="0.05"><output></output></div>
+      <p class="note" data-t>Slide left to see the stars below the horizon through the ground.</p>
+      <p class="note" id="groundCredit"></p>
+    </div>
+    <h3 data-t>Adjust</h3>
+    <div class="row"><label for="r-bright" data-t>Star brightness</label><input type="range" id="r-bright" data-k="bright" min="0.3" max="3" step="0.05"><output></output></div>
+    <div class="row"><label for="r-size" data-t>Star size</label><input type="range" id="r-size" data-k="starSize" min="0.5" max="2" step="0.05"><output></output></div>
+    <div class="row"><label for="r-mw" data-t>Milky Way</label><input type="range" id="r-mw" data-k="mw" min="0" max="3" step="0.05"><output></output></div>
+    <div class="row"><label for="r-label" data-t>Label size</label><input type="range" id="r-label" data-k="labelSize" min="0.7" max="1.6" step="0.05"><output></output></div>
+    <h3 data-t>Time</h3>
+    <input type="datetime-local" id="when" aria-label="Date and time" step="60" data-t-attr="aria-label">
+    <div class="btns" style="margin-top:8px">
+      <button class="btn" data-dt="-86400000" data-t>−1 day</button><button class="btn" data-dt="-3600000" data-t>−1 h</button>
+      <button class="btn pri" id="now" data-t>Now</button>
+      <button class="btn" data-dt="3600000" data-t>+1 h</button><button class="btn" data-dt="86400000" data-t>+1 day</button>
+    </div>
+    <h3 data-t>Location</h3>
+    <div class="grid2"><input type="number" id="lat" step="0.0001" min="-90" max="90" placeholder="Latitude" aria-label="Latitude" data-t-attr="aria-label,placeholder"><input type="number" id="lon" step="0.0001" min="-180" max="180" placeholder="Longitude" aria-label="Longitude" data-t-attr="aria-label,placeholder"></div>
+    <div class="btns" style="margin-top:8px"><button class="btn" id="gps" data-t>Use my location</button><button class="btn" id="setLoc" data-t>Set</button></div>
+    <p class="note" id="locNote"></p>
+    <h3 data-t>Compass</h3>
+    <div class="row"><label for="r-off" data-t>Heading correction</label><input type="range" id="r-off" data-k="compassOffset" min="-30" max="30" step="0.5"><output></output></div>
+    <div class="row"><label for="r-camfov" data-t>Camera field of view</label><input type="range" id="r-camfov" data-k="camFov" min="30" max="90" step="1"><output></output></div>
+    <p class="note" id="magNote" data-t>Pointing mode corrects for magnetic declination automatically. If a bright star or the Moon sits off to one side, slide the heading correction until it lines up. Wave the phone in a figure-eight to recalibrate its compass.</p>
+    <div class="btns" style="margin-top:8px"><button class="btn" id="bCompassHelp" data-t>Compass help</button></div>
+    <h3 data-t>App</h3>
+    <div class="row"><label for="lang" data-t>Language</label><select class="lang" id="lang" aria-label="Language" data-t-attr="aria-label"></select></div>
+    <div class="btns" style="margin-top:8px"><button class="btn" id="bFull" data-t>Full screen</button><button class="btn" id="bGuide" data-t>Quick guide</button><button class="btn" id="reset" data-t>Reset all settings</button></div>
+    <p class="note" id="credits" data-t>Star data: HYG database (CC BY-SA 4.0). Constellations, deep-sky objects and Milky Way outline: d3-celestial (BSD). Moon map: NASA. Magnetic model: NOAA WMM2025. Satellite orbits: CelesTrak. Launch schedule: The Space Devs, Launch Library 2. Constellation artwork: public-domain historical star atlases (see artwork credit above).</p>
+    <p class="note" data-t>Nebula and galaxy photos: NASA (public domain); ESA/Hubble, ESA/Webb, ESO and NOIRLab (CC BY 4.0), resized and blended into the sky. Tap a nebula or galaxy to see who took its photo.</p>
+    <p class="note" data-t>Space station model: NASA.</p>
+    <p class="note" data-t>Chinese sky: constellation lines, names and translations adapted from Stellarium’s Chinese sky culture by Karrie Berglund (Digitalis Education Solutions) and Sun Shuwei, CC BY-SA.</p>
+  </section>
+
+  <section class="sheet glass tall" id="tonight" aria-label="Tonight" data-t-attr="aria-label">
+    <header class="wrap"><h2 data-t>Tonight</h2><button class="ib" data-close aria-label="Close" data-t-attr="aria-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      <div class="tabs" id="tnTabs" role="tablist">
+        <button role="tab" data-tab="sky" data-t>Sky</button><button role="tab" data-tab="passes" data-t>Passes</button><button role="tab" data-tab="launches" data-t>Launches</button><button role="tab" data-tab="events" data-t>Events</button><button role="tab" data-tab="alerts" data-t>Alerts</button>
+      </div>
+    </header>
+    <div id="tnBody"></div>
+  </section>
+
+  <section class="sheet glass" id="compassHelp" aria-label="Compass help" data-t-attr="aria-label">
+    <header><h2 data-t>Compass help</h2><button class="ib" data-close aria-label="Close" data-t-attr="aria-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
+    <div class="fig8" aria-hidden="true"><svg viewBox="0 0 220 110"><path id="f8" d="M110 55C80 10 20 10 20 55s60 45 90 0 90-45 90 0-60 45-90 0Z" fill="none" stroke="rgba(127,208,255,.35)" stroke-width="2" stroke-dasharray="5 6"/>
+      <g><rect x="-9" y="-16" width="18" height="32" rx="4" fill="#0c1220" stroke="#7fd0ff" stroke-width="2"/><rect x="-5" y="-11" width="10" height="19" rx="1.5" fill="rgba(127,208,255,.3)"/>
+        <animateMotion dur="4s" repeatCount="indefinite" rotate="auto"><mpath href="#f8"/></animateMotion></g></svg></div>
+    <ol class="steps">
+      <li data-t>Step away from metal, cars, speakers and power cables. Magnetic phone cases and mounts also upset the compass.</li>
+      <li data-t>Hold the phone and slowly trace a figure-eight in the air three times, tilting it as you go.</li>
+      <li data-t>Point at the Moon, a planet or a bright star you can see. If its label sits to one side, slide until it lines up:</li>
+    </ol>
+    <div class="row"><label for="r-off2" data-t>Heading correction</label><input type="range" id="r-off2" data-k="compassOffset" min="-30" max="30" step="0.5"><output></output></div>
+    <p class="note" id="chStatus"></p>
+  </section>
+
+  <section class="sheet glass" id="search" aria-label="Search" data-t-attr="aria-label">
+    <header><h2 data-t>Find</h2><button class="ib" data-close aria-label="Close" data-t-attr="aria-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
+    <input type="search" id="q" placeholder="Planet, star, constellation, M31…" autocomplete="off" enterkeyhint="search" aria-label="Search the sky" data-t-attr="aria-label,placeholder">
+    <ul id="results"></ul>
+  </section>
+
+  <div id="info" class="glass" role="dialog" aria-live="polite">
+    <button class="ib x" id="infoX" aria-label="Close" data-t-attr="aria-label"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    <h4 id="iName"></h4><div class="sub" id="iSub"></div>
+    <dl id="iRows"></dl>
+    <div class="acts"><button class="btn" id="iGo" data-t>Centre</button><button class="btn" id="iTrack" data-t>Guide me to it</button><button class="btn pri" id="iClose" data-t hidden>See it up close</button></div>
+  </div>
+  <div id="timebar" class="glass" hidden role="group" aria-label="Time travel" data-t-attr="aria-label">
+    <div class="tb-top">
+      <button class="btn sm" id="tbBack" data-t>−1 day</button>
+      <div class="tb-lab"><b id="tbLabel"></b><small id="tbOff"></small></div>
+      <button class="btn sm" id="tbFwd" data-t>+1 day</button>
+    </div>
+    <input type="range" id="tbRange" min="-720" max="720" step="1" aria-label="Time of day" data-t-attr="aria-label">
+    <div class="tb-ticks" id="tbTicks"></div>
+    <div class="tb-bot">
+      <button class="ib" id="tbRev" aria-label="Play backwards" aria-pressed="false" data-t-attr="aria-label"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M17 5v14L6 12Z"/></svg></button>
+      <button class="ib" id="tbPlay" aria-label="Play" aria-pressed="false" data-t-attr="aria-label"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5v14l11-7Z"/></svg></button>
+      <button class="btn sm" id="tbSpeed"></button>
+      <span class="sp"></span>
+      <button class="btn sm pri" id="tbNow" data-t>Now</button>
+      <button class="ib" id="tbX" aria-label="Close" data-t-attr="aria-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+  </div>
+  <div id="toast" class="glass"></div>
+</div>
+<div id="guide" hidden>
+  <div id="gRing"></div>
+  <div id="gCard" class="glass" role="dialog" aria-live="polite"><h4 id="gTitle"></h4><p id="gText"></p>
+    <div class="g-foot"><span class="dots" id="gDots"></span><button class="btn sm" id="gSkip" data-t>Skip</button><button class="btn sm pri" id="gNext" data-t>Next</button></div></div>
+</div>
+<button id="showui" class="glass" aria-label="Show controls" data-t-attr="aria-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 12s3.5-6.5 9-6.5 9 6.5 9 6.5-3.5 6.5-9 6.5S3 12 3 12Z"/><circle cx="12" cy="12" r="2.8"/></svg></button>
+
+<div id="splash">
+  <div class="sp">
+    <div class="orbit" aria-hidden="true">
+      <svg viewBox="0 0 120 120" width="120" height="120"><defs><radialGradient id="g"><stop offset="0" stop-color="#fff"/><stop offset=".25" stop-color="#cfe8ff" stop-opacity=".9"/><stop offset="1" stop-color="#7fd0ff" stop-opacity="0"/></radialGradient></defs>
+        <circle cx="60" cy="60" r="34" fill="url(#g)" opacity=".5"/><circle cx="60" cy="60" r="3.2" fill="#fff"/>
+        <g fill="#dbe8ff"><circle cx="22" cy="30" r="1.6"/><circle cx="96" cy="22" r="1.2"/><circle cx="102" cy="84" r="1.8"/><circle cx="30" cy="96" r="1.1"/><circle cx="84" cy="104" r="1"/><circle cx="12" cy="64" r="1"/></g>
+        <path d="M22 30 L60 60 L96 22 M60 60 L102 84" stroke="#7fa8e8" stroke-opacity=".5" stroke-width="1" fill="none"/></svg>
+    </div>
+    <h1>Night Sky</h1>
+    <p data-t>The real sky for your time and place. Point your phone up, or drag and pinch to explore.</p>
+    <div class="bar"><i id="bar"></i></div>
+    <div id="prog" data-t>Loading stars…</div>
+    <div class="btns"><button class="btn pri" id="goPoint" disabled data-t>Point at the sky</button><button class="btn" id="goDrag" disabled data-t>Explore by touch</button></div>
+  </div>
+</div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

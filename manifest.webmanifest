@@ -1,0 +1,76 @@
+{
+  "id": "night-sky-pro",
+  "name": "Night Sky Pro",
+  "short_name": "Sky Pro",
+  "description": "The real night sky for your time and place. Point your phone at the sky, or drag and pinch to explore.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": [
+    "fullscreen",
+    "standalone"
+  ],
+  "orientation": "any",
+  "background_color": "#03050b",
+  "theme_color": "#03050b",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Tonight",
+      "short_name": "Tonight",
+      "url": "./?tonight=sky",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Space station passes",
+      "short_name": "ISS passes",
+      "url": "./?tonight=passes",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Rocket launches",
+      "short_name": "Launches",
+      "url": "./?tonight=launches",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Sky events",
+      "short_name": "Events",
+      "url": "./?tonight=events",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
+  ]
+}
