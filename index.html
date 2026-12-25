@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Night Sky</title>
-<meta name="claude:search" content="A full-screen, zoomable night sky app for phones showing the real stars, planets, Moon, constellations and galaxies for your time and place. Point the phone at the sky or drag and pinch to explore, with toggles for names, lines, satellites, rocket launch paths and hand-coloured historical constellation artwork. A Tonight screen lists what is up, space station passes, upcoming rocket launches and sky events, with alerts and a time slider. A planetarium or stargazing app.">
+<meta name="claude:search" content="A full-screen, zoomable night sky app for phones showing the real stars, planets, Moon, constellations and Milky Way for your time and place. Point the phone at the sky or drag and pinch to explore. A tabbed menu sets looks, sky darkness, labels and the ground you stand on, from a mountain lake to the Moon, Mars or your own backyard skyline. A Tonight screen lists what is up, space station passes, rocket launches and sky events, with alerts and a time slider. A planetarium or stargazing app.">
 <meta name="theme-color" content="#03050b">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -21,7 +21,7 @@
   --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:16px/1.45 Jost,system-ui,-apple-system,sans-serif;overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none}
-canvas,video{position:fixed;inset:0;width:100vw;height:100vh;width:100dvw;height:100dvh;display:block}
+body>canvas,body>video{position:fixed;inset:0;width:100vw;height:100vh;width:100dvw;height:100dvh;display:block}
 #cam{object-fit:cover;background:#000;display:none;transform-origin:50% 50%}
 #sky{z-index:1}#ov{z-index:2}
 #red{position:fixed;inset:0;z-index:50;pointer-events:none;background:#ff2a1a;mix-blend-mode:multiply;display:none}
@@ -127,6 +127,71 @@ input[type=number],input[type=datetime-local],input[type=search]{font:inherit;fo
 body.tb #hud{display:none}
 body.tb #info{bottom:calc(var(--sb) + 176px)}
 .tn-shift{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:8px 12px;margin:2px 0 6px;border-radius:12px;background:rgba(255,210,122,.1);border:1px solid rgba(255,210,122,.3);font-size:14px;color:#ffe1a8}
+/* layers and settings: a short sheet, so the sky stays in view, with its tabs always at the bottom */
+.menu{display:flex;flex-direction:column;height:min(56vh,500px);height:min(56dvh,500px);max-height:none;overflow:hidden;padding:0;touch-action:auto}
+.menu.tall2{height:min(90vh,860px);height:min(90dvh,860px)}
+.menu header{position:relative;top:0;flex:none;padding:14px 10px 6px 18px;gap:8px;background:none;touch-action:none}
+.menu header h2{flex:1}
+.menu .ib{width:42px;height:42px}
+.grab{position:absolute;left:50%;top:0;width:90px;height:22px;margin-left:-45px;display:grid;place-items:center}
+.grab i{width:42px;height:4px;border-radius:2px;background:rgba(200,215,240,.38)}
+#mUndo{display:flex;align-items:center;gap:6px}#mUndo[hidden]{display:none}#mUndo svg{width:16px;height:16px}
+.mbody{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 18px 14px;touch-action:pan-y}
+.mp[hidden]{display:none}.mp>h3:first-child{margin-top:4px}
+.mtabs{flex:none;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-top:1px solid var(--line);padding:4px 4px calc(var(--sb) + 4px);background:rgba(8,12,22,.55)}
+.mtabs button{min-height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:14px;color:var(--dim);font-size:12.5px;font-weight:500;line-height:1.1;text-align:center}
+.mtabs svg{width:23px;height:23px}
+.mtabs button[aria-selected=true]{color:var(--acc);background:rgba(127,208,255,.10)}
+.lr{padding:6px 0;border-bottom:1px solid var(--line)}
+.lr:last-child{border-bottom:0}
+.lr .note{margin:-2px 0 6px}
+.lt{display:flex;align-items:center;gap:10px;min-height:46px}
+.lt b{flex:1;font-weight:500;font-size:16.5px;line-height:1.2}
+.lt .val{color:var(--warm);font-size:14.5px}
+.sw{flex:none;width:52px;height:32px;border-radius:16px;background:rgba(160,185,230,.18);padding:3px;position:relative;transition:background .15s}
+.sw::before{content:"";position:absolute;inset:-7px}
+.sw i{display:block;width:26px;height:26px;border-radius:50%;background:#aeb9ce;transition:transform .15s}
+.sw[aria-checked=true]{background:rgba(127,208,255,.55)}.sw[aria-checked=true] i{transform:translateX(20px);background:#fff}
+.aa{flex:none;display:flex;align-items:center;gap:5px;min-height:34px;padding:0 11px;border-radius:17px;border:1px solid var(--line);color:var(--dim);font-size:13.5px}
+.aa svg{width:18px;height:18px}
+.aa[aria-pressed=true]{color:var(--ink);border-color:rgba(127,208,255,.45);background:rgba(127,208,255,.12)}
+.lr.off .ls{display:none}.lr.off .aa{opacity:.45}
+.ls{display:flex;align-items:center;gap:12px;margin:0 0 4px}
+.ls label,.ls>span{flex:0 0 104px;overflow-wrap:anywhere;hyphens:auto;font-size:14.5px;color:var(--dim);line-height:1.2}
+.ls input[type=range]{flex:1;accent-color:var(--acc);height:36px}
+.ls output{width:46px;text-align:right;font-size:14px;color:var(--dim)}
+.ls.wide .end{flex:0 0 auto}.ls select{flex:1}
+.ls.chipsrow{align-items:flex-start}.ls.chipsrow>span{padding-top:8px;flex-basis:52px}
+.chips.sm{gap:6px;flex:1}.chips.sm .chip{min-height:34px;padding:5px 11px;font-size:14px}
+.btns.g5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}.btns.g5 .btn{padding:0 2px;font-size:14px}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.tiles.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.tiles.strip{display:flex;overflow-x:auto;scrollbar-width:none;margin:0 -18px 4px;padding:0 18px;touch-action:pan-x pan-y}
+.tiles.strip::-webkit-scrollbar{display:none}.tiles.strip .tile{flex:0 0 104px}
+.tile{display:flex;flex-direction:column;justify-content:flex-start;text-align:left;font-size:13.5px;line-height:1.15;color:var(--dim);border-radius:14px}
+.tile .pic{display:block;aspect-ratio:3/2;border-radius:13px;border:2px solid var(--line);background:#070b15 center/cover no-repeat;margin-bottom:5px;position:relative;overflow:hidden}
+#skies .pic{aspect-ratio:1}
+.tile .pic svg{position:absolute;inset:0;margin:auto;width:30px;height:30px;color:var(--dim)}
+.tile[aria-pressed=true]{color:var(--ink)}.tile[aria-pressed=true] .pic{border-color:var(--acc);box-shadow:0 0 0 2px rgba(127,208,255,.25)}
+.tile span{display:block;padding:0 2px}
+#artOpts,#groundOpts{margin-top:12px}#yardActs{margin-top:10px}#yardActs[hidden]{display:none}
+.cr{margin-top:16px;border-top:1px solid var(--line);padding-top:4px}.cr summary{min-height:44px;display:flex;align-items:center;color:var(--acc);font-size:15px;cursor:pointer}
+#quick{z-index:4;position:absolute;left:50%;bottom:calc(var(--sb) + 14px);transform:translateX(-50%);width:min(94vw,420px);border-radius:20px;padding:10px 16px 14px}
+#quick[hidden]{display:none}#quick .btns{justify-content:flex-end;margin-top:10px}#quick .lr{border:0}
+/* your own horizon */
+#yard{position:fixed;inset:0;z-index:48;display:flex;flex-direction:column;background:radial-gradient(120% 80% at 50% 100%,#0d1630 0%,#03050b 62%);padding:calc(var(--st) + 10px) calc(var(--sr) + 16px) calc(var(--sb) + 16px) calc(var(--sl) + 16px);overflow:auto;touch-action:pan-y}
+#yard[hidden],#yard [hidden]{display:none!important}
+#yard.cam{background:linear-gradient(rgba(3,5,11,.72),transparent 22%,transparent 60%,rgba(3,5,11,.85))}
+#yard header{display:flex;justify-content:space-between;align-items:center;flex:none}#yard h2{margin:0;font-size:24px;font-weight:500}
+.yp{flex:1;display:flex;flex-direction:column;gap:10px;width:100%;max-width:640px;margin:0 auto}.yp p{margin:6px 0;color:#c9d3e6}
+.ybig{text-align:left;padding:15px 18px;border-radius:18px;border:1px solid rgba(127,208,255,.35);background:rgba(127,208,255,.08)}
+.ybig b{display:block;font-weight:500;font-size:18px}.ybig span{color:var(--dim);font-size:15px}
+#ySweep{justify-content:flex-end;text-align:center}#ySweep .btns{justify-content:center}#yHint{font-size:18px;color:#fff;text-shadow:0 1px 6px #000}
+.yring{position:relative;width:min(56vw,220px);margin:auto auto 0}.yring canvas{width:100%;display:block}#yPct{position:absolute;inset:0;display:grid;place-items:center;font-size:26px;font-weight:500;text-shadow:0 1px 6px #000}
+.yview{flex:1;min-height:200px;max-height:52vh;border-radius:14px;overflow:hidden;border:1px solid var(--line);touch-action:none}#yStrip{position:static;width:100%;height:100%;touch-action:none}
+#yMode{align-self:center;border:1px solid var(--line)}
+@media (min-width:700px){.sheet:not(.open):not(#search){transform:translateY(calc(100% + 24px))}}
+@media (max-height:480px){.menu{height:88vh;height:88dvh}}
 /* Tonight */
 .sheet.tall{max-height:min(88vh,860px)}
 .sheet header.wrap{flex-wrap:wrap;row-gap:10px}
@@ -231,80 +296,123 @@ select.lang{font:inherit;font-size:16px;color:var(--ink);background:rgba(255,255
   <div id="point" class="glass"></div>
   <div id="tgtPill" class="glass" hidden><button id="tgtName" aria-label="Highlighted object" data-t-attr="aria-label"></button><button id="tgtX" aria-label="Remove highlight" data-t-attr="aria-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M7 7l10 10M17 7 7 17"/></svg></button></div>
 
-  <section class="sheet glass" id="layers" aria-label="Layers and settings" data-t-attr="aria-label">
-    <header><h2 data-t>Sky layers</h2><button class="ib" data-close aria-label="Close" data-t-attr="aria-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
-    <h3 data-t>Names</h3>
-    <div class="chips">
-      <button class="chip" data-k="nPlanets" style="--c:#ffd27a" data-t>Planets, Sun &amp; Moon</button>
-      <button class="chip" data-k="nStars" style="--c:#e4e8f2" data-t>Stars</button>
-      <button class="chip" data-k="nCons" style="--c:#8cacE8" data-t>Constellations</button>
-      <button class="chip" data-k="nGalaxies" style="--c:#d8b6ff" data-t>Galaxies</button>
-      <button class="chip" data-k="nNebulae" style="--c:#ff9db0" data-t>Nebulae</button>
-      <button class="chip" data-k="nClusters" style="--c:#9fe3c2" data-t>Star clusters</button>
-      <button class="chip" data-k="nSats" style="--c:#9fe0ff" data-t>Satellites</button>
+  <section class="sheet glass menu" id="layers" aria-label="Layers and settings" data-t-attr="aria-label">
+    <header id="mHead"><button class="grab" id="mGrab" aria-label="Taller or shorter menu" data-t-attr="aria-label"><i></i></button><h2 id="mTitle"></h2><button class="btn sm" id="mUndo" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5 4 9l4 4"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg><span data-t>Undo</span></button><button class="ib" data-close aria-label="Close" data-t-attr="aria-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
+    <div class="mbody" id="mBody">
+    <div class="mp" id="mp-sky" role="tabpanel" aria-labelledby="mt-sky" hidden>
+      <h3 data-t>Looks</h3>
+      <div class="tiles strip" id="looks"></div>
+      <div class="lr" data-layer="dark"><div class="lt"><b data-t>How dark is your sky?</b><span class="val" id="darkName"></span></div>
+        <div class="ls wide"><span class="end" data-t>City</span><input type="range" id="r-dark" data-k="dark" min="0" max="1" step="0.01" aria-label="How dark is your sky?" data-t-attr="aria-label"><span class="end" data-t>Desert</span></div></div>
+      <div class="lr" data-layer="natural" data-on="natural">
+        <div class="lt"><b data-t>Moonlight and twilight</b><button class="sw" role="switch" data-k="natural" aria-label="Moonlight and twilight" data-t-attr="aria-label"><i></i></button></div><p class="note" data-t>Lets the Sun and Moon wash out faint things, as they really do. Turn it off to see everything at any hour.</p>
+      </div>
+      <div class="lr" data-layer="milkyway" data-on="milkyway">
+        <div class="lt"><b data-t>Milky Way</b><button class="sw" role="switch" data-k="milkyway" aria-label="Milky Way" data-t-attr="aria-label"><i></i></button></div><div class="ls"><label for="r-mw" data-t>Brightness</label><input type="range" id="r-mw" data-k="mw" min="0" max="3" step="0.05"><output></output></div>
+      </div>
+      <div class="lr" data-layer="stars">
+        <div class="lt"><b data-t>Stars</b><button class="aa" data-k="nStars"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18 7.5 6 12 18M4.6 14h5.8"/><circle cx="17.2" cy="14.6" r="3.4"/><path d="M20.8 11v7"/></svg><span data-t>Names</span></button></div><div class="ls"><label for="r-bright" data-t>Brightness</label><input type="range" id="r-bright" data-k="bright" min="0.3" max="3" step="0.05"><output></output></div><div class="ls"><label for="r-starSize" data-t>Size</label><input type="range" id="r-starSize" data-k="starSize" min="0.5" max="2" step="0.05"><output></output></div>
+      </div>
+      <div class="lr" data-layer="faint" data-on="faint">
+        <div class="lt"><b data-t>Faint star fields</b><button class="sw" role="switch" data-k="faint" aria-label="Faint star fields" data-t-attr="aria-label"><i></i></button></div>
+      </div>
+      <div class="lr" data-layer="planets" data-on="planets">
+        <div class="lt"><b data-t>Planets, Sun &amp; Moon</b><button class="aa" data-k="nPlanets"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18 7.5 6 12 18M4.6 14h5.8"/><circle cx="17.2" cy="14.6" r="3.4"/><path d="M20.8 11v7"/></svg><span data-t>Names</span></button><button class="sw" role="switch" data-k="planets" aria-label="Planets, Sun &amp; Moon" data-t-attr="aria-label"><i></i></button></div>
+      </div>
+      <div class="lr" data-layer="dso" data-on="dso">
+        <div class="lt"><b data-t>Galaxies &amp; nebulae</b><button class="sw" role="switch" data-k="dso" aria-label="Galaxies &amp; nebulae" data-t-attr="aria-label"><i></i></button></div><div class="ls chipsrow"><span data-t>Names</span><div class="chips sm"><button class="chip" data-k="nGalaxies" style="--c:#d8b6ff" data-t>Galaxies</button><button class="chip" data-k="nNebulae" style="--c:#ff9db0" data-t>Nebulae</button><button class="chip" data-k="nClusters" style="--c:#9fe3c2" data-t>Star clusters</button></div></div>
+      </div>
+      <div class="lr" data-layer="sats" data-on="sats">
+        <div class="lt"><b data-t>Satellites &amp; ISS</b><button class="aa" data-k="nSats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18 7.5 6 12 18M4.6 14h5.8"/><circle cx="17.2" cy="14.6" r="3.4"/><path d="M20.8 11v7"/></svg><span data-t>Names</span></button><button class="sw" role="switch" data-k="sats" aria-label="Satellites &amp; ISS" data-t-attr="aria-label"><i></i></button></div>
+      </div>
+      <div class="lr" data-layer="launches" data-on="launches">
+        <div class="lt"><b data-t>Rocket launch paths</b><button class="sw" role="switch" data-k="launches" aria-label="Rocket launch paths" data-t-attr="aria-label"><i></i></button></div>
+      </div>
     </div>
-    <h3 data-t>Sky tradition</h3>
-    <div class="chips" id="skies"></div>
-    <p class="note" data-t>Changes the constellation lines, names and artwork. Tap the selected one again to turn it off.</p>
-    <div id="artOpts">
-      <div class="sub3" data-t>Colour</div>
-      <div class="chips swatches" id="artColors"></div>
-      <div class="row"><label for="r-artop" data-t>Artwork opacity</label><input type="range" id="r-artop" data-k="artOpacity" min="0.05" max="1" step="0.05"><output></output></div>
-      <p class="note" data-t>The artwork fades out as you zoom in closer than a 20° view, so close-ups stay clear and smooth.</p>
-      <p class="note" id="artCredit"></p>
+    <div class="mp" id="mp-labels" role="tabpanel" aria-labelledby="mt-labels" hidden>
+      <div class="lr" data-layer="cons" data-on="lines">
+        <div class="lt"><b data-t>Constellations</b><button class="aa" data-k="nCons"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18 7.5 6 12 18M4.6 14h5.8"/><circle cx="17.2" cy="14.6" r="3.4"/><path d="M20.8 11v7"/></svg><span data-t>Names</span></button><button class="sw" role="switch" data-k="lines" aria-label="Constellations" data-t-attr="aria-label"><i></i></button></div><p class="note" data-t>The switch shows the lines.</p>
+      </div>
+      <div class="lr" data-layer="bounds" data-on="bounds">
+        <div class="lt"><b data-t>Constellation borders</b><button class="sw" role="switch" data-k="bounds" aria-label="Constellation borders" data-t-attr="aria-label"><i></i></button></div>
+      </div>
+      <h3 data-t>Constellation pictures</h3>
+      <div class="tiles" id="skies"></div>
+      <div id="artOpts">
+        <div class="chips swatches" id="artColors"></div>
+        <div class="ls"><label for="r-artOpacity" data-t>Artwork opacity</label><input type="range" id="r-artOpacity" data-k="artOpacity" min="0.05" max="1" step="0.05"><output></output></div>
+        <p class="note" data-t>The artwork fades out as you zoom in closer than a 20° view, so close-ups stay clear and smooth.</p>
+        <p class="note" id="artCredit"></p>
+      </div>
+      <h3 data-t>Text and guides</h3>
+      <div class="lr"><div class="ls"><label for="r-labelSize" data-t>Label size</label><input type="range" id="r-labelSize" data-k="labelSize" min="0.7" max="1.6" step="0.05"><output></output></div></div>
+      <div class="lr" data-layer="compass" data-on="compass">
+        <div class="lt"><b data-t>Compass &amp; horizon</b><button class="sw" role="switch" data-k="compass" aria-label="Compass &amp; horizon" data-t-attr="aria-label"><i></i></button></div>
+      </div>
+      <div class="lr" data-layer="gridAltAz" data-on="gridAltAz">
+        <div class="lt"><b data-t>Alt-az grid</b><button class="sw" role="switch" data-k="gridAltAz" aria-label="Alt-az grid" data-t-attr="aria-label"><i></i></button></div>
+      </div>
+      <div class="lr" data-layer="gridEq" data-on="gridEq">
+        <div class="lt"><b data-t>Equatorial grid</b><button class="sw" role="switch" data-k="gridEq" aria-label="Equatorial grid" data-t-attr="aria-label"><i></i></button></div>
+      </div>
     </div>
-    <h3 data-t>Show</h3>
-    <div class="chips">
-      <button class="chip" data-k="lines" data-t>Constellation lines</button>
-      <button class="chip" data-k="bounds" data-t>Constellation borders</button>
-      <button class="chip" data-k="milkyway" data-t>Milky Way</button>
-      <button class="chip" data-k="dso" data-t>Galaxies &amp; nebulae</button>
-      <button class="chip" data-k="planets" data-t>Planets, Sun &amp; Moon</button>
-      <button class="chip" data-k="sats" data-t>Satellites &amp; ISS</button>
-      <button class="chip" data-k="launches" style="--c:#ffb36b" data-t>Rocket launch paths</button>
-      <button class="chip" data-k="compass" data-t>Compass &amp; horizon</button>
-      <button class="chip" data-k="gridAltAz" data-t>Alt-az grid</button>
-      <button class="chip" data-k="gridEq" data-t>Equatorial grid</button>
-      <button class="chip" data-k="faint" data-t>Faint star fields</button>
-      <button class="chip" data-k="camera" data-t>Camera view</button>
-      <button class="chip" data-k="red" style="--c:#ff5040" data-t>Red night vision</button>
+    <div class="mp" id="mp-ground" role="tabpanel" aria-labelledby="mt-ground" hidden>
+      <div class="tiles g3" id="grounds"></div>
+      <h3 data-t>Other worlds</h3>
+      <div class="tiles g3" id="worlds"></div>
+      <h3 data-t>Your own</h3>
+      <div class="tiles g3" id="ownGround"></div>
+      <div class="btns" id="yardActs" hidden><button class="btn sm" id="yardEdit" data-t>Fix the line</button><button class="btn sm" id="yardNew" data-t>Start again</button><button class="btn sm" id="yardDel" data-t>Delete</button></div>
+      <div id="groundOpts">
+        <div class="lr"><div class="ls"><label for="r-groundOpacity" data-t>Ground opacity</label><input type="range" id="r-groundOpacity" data-k="groundOpacity" min="0.05" max="1" step="0.05"><output></output></div></div>
+        <p class="note" data-t>Slide left to see the stars below the horizon through the ground.</p>
+        <p class="note" id="groundCredit"></p>
+      </div>
     </div>
-    <h3 data-t>Ground</h3>
-    <div class="chips" id="grounds"></div>
-    <div id="groundOpts">
-      <div class="row"><label for="r-ground" data-t>Ground opacity</label><input type="range" id="r-ground" data-k="groundOpacity" min="0.05" max="1" step="0.05"><output></output></div>
-      <p class="note" data-t>Slide left to see the stars below the horizon through the ground.</p>
-      <p class="note" id="groundCredit"></p>
-    </div>
-    <h3 data-t>Adjust</h3>
-    <div class="row"><label for="r-bright" data-t>Star brightness</label><input type="range" id="r-bright" data-k="bright" min="0.3" max="3" step="0.05"><output></output></div>
-    <div class="row"><label for="r-size" data-t>Star size</label><input type="range" id="r-size" data-k="starSize" min="0.5" max="2" step="0.05"><output></output></div>
-    <div class="row"><label for="r-mw" data-t>Milky Way</label><input type="range" id="r-mw" data-k="mw" min="0" max="3" step="0.05"><output></output></div>
-    <div class="row"><label for="r-label" data-t>Label size</label><input type="range" id="r-label" data-k="labelSize" min="0.7" max="1.6" step="0.05"><output></output></div>
+    <div class="mp" id="mp-when" role="tabpanel" aria-labelledby="mt-when" hidden>
     <h3 data-t>Time</h3>
     <input type="datetime-local" id="when" aria-label="Date and time" step="60" data-t-attr="aria-label">
-    <div class="btns" style="margin-top:8px">
+    <div class="btns g5" style="margin-top:8px">
       <button class="btn" data-dt="-86400000" data-t>−1 day</button><button class="btn" data-dt="-3600000" data-t>−1 h</button>
       <button class="btn pri" id="now" data-t>Now</button>
       <button class="btn" data-dt="3600000" data-t>+1 h</button><button class="btn" data-dt="86400000" data-t>+1 day</button>
     </div>
+    <div class="btns" style="margin-top:8px"><button class="btn" id="bSlider" data-t>Open the time slider</button></div>
     <h3 data-t>Location</h3>
     <div class="grid2"><input type="number" id="lat" step="0.0001" min="-90" max="90" placeholder="Latitude" aria-label="Latitude" data-t-attr="aria-label,placeholder"><input type="number" id="lon" step="0.0001" min="-180" max="180" placeholder="Longitude" aria-label="Longitude" data-t-attr="aria-label,placeholder"></div>
     <div class="btns" style="margin-top:8px"><button class="btn" id="gps" data-t>Use my location</button><button class="btn" id="setLoc" data-t>Set</button></div>
     <p class="note" id="locNote"></p>
+    </div>
+    <div class="mp" id="mp-setup" role="tabpanel" aria-labelledby="mt-setup" hidden>
+      <div class="lr" data-layer="camera" data-on="camera">
+        <div class="lt"><b data-t>Camera view</b><button class="sw" role="switch" data-k="camera" aria-label="Camera view" data-t-attr="aria-label"><i></i></button></div><p class="note" data-t>Shows the stars over what your camera sees.</p>
+      </div>
+      <div class="lr" data-layer="red" data-on="red">
+        <div class="lt"><b data-t>Red night vision</b><button class="sw" role="switch" data-k="red" aria-label="Red night vision" data-t-attr="aria-label"><i></i></button></div><p class="note" data-t>Turns the screen red, so your eyes stay used to the dark.</p>
+      </div>
     <h3 data-t>Compass</h3>
-    <div class="row"><label for="r-off" data-t>Heading correction</label><input type="range" id="r-off" data-k="compassOffset" min="-30" max="30" step="0.5"><output></output></div>
-    <div class="row"><label for="r-camfov" data-t>Camera field of view</label><input type="range" id="r-camfov" data-k="camFov" min="30" max="90" step="1"><output></output></div>
+    <div class="ls"><label for="r-off" data-t>Heading correction</label><input type="range" id="r-off" data-k="compassOffset" min="-30" max="30" step="0.5"><output></output></div>
+    <div class="ls"><label for="r-camfov" data-t>Camera field of view</label><input type="range" id="r-camfov" data-k="camFov" min="30" max="90" step="1"><output></output></div>
     <p class="note" id="magNote" data-t>Pointing mode corrects for magnetic declination automatically. If a bright star or the Moon sits off to one side, slide the heading correction until it lines up. Wave the phone in a figure-eight to recalibrate its compass.</p>
     <div class="btns" style="margin-top:8px"><button class="btn" id="bCompassHelp" data-t>Compass help</button></div>
     <h3 data-t>App</h3>
-    <div class="row"><label for="lang" data-t>Language</label><select class="lang" id="lang" aria-label="Language" data-t-attr="aria-label"></select></div>
+    <div class="ls"><label for="lang" data-t>Language</label><select class="lang" id="lang" aria-label="Language" data-t-attr="aria-label"></select></div>
     <div class="btns" style="margin-top:8px"><button class="btn" id="bFull" data-t>Full screen</button><button class="btn" id="bGuide" data-t>Quick guide</button><button class="btn" id="reset" data-t>Reset all settings</button></div>
-    <p class="note" id="credits" data-t>Star data: HYG database (CC BY-SA 4.0). Constellations, deep-sky objects and Milky Way outline: d3-celestial (BSD). Moon map: NASA. Magnetic model: NOAA WMM2025. Satellite orbits: CelesTrak. Launch schedule: The Space Devs, Launch Library 2. Constellation artwork: public-domain historical star atlases (see artwork credit above).</p>
+    <details class="cr"><summary data-t>Sources and credits</summary>
+    <p class="note" id="credits" data-t>Star data: HYG database (CC BY-SA 4.0). Constellations and deep-sky objects: d3-celestial (BSD). Milky Way: NASA’s Scientific Visualization Studio, Deep Star Maps 2020, from 1.7 billion stars measured by ESA’s Gaia satellite. Moon map: NASA. Magnetic model: NOAA WMM2025. Satellite orbits: CelesTrak. Launch schedule: The Space Devs, Launch Library 2. Constellation artwork: public-domain historical star atlases (see artwork credit above).</p>
     <p class="note" data-t>Nebula and galaxy photos: NASA (public domain); ESA/Hubble, ESA/Webb, ESO and NOIRLab (CC BY 4.0), resized and blended into the sky. Tap a nebula or galaxy to see who took its photo.</p>
     <p class="note" data-t>Space station model: NASA.</p>
     <p class="note" data-t>Chinese sky: constellation lines, names and translations adapted from Stellarium’s Chinese sky culture by Karrie Berglund (Digitalis Education Solutions) and Sun Shuwei, CC BY-SA.</p>
+    </details>
+    </div>
+    </div>
+    <nav class="mtabs" id="mTabs" role="tablist"><button role="tab" data-tab="sky" id="mt-sky" aria-controls="mp-sky" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l2.3 5 5.4.6-4 3.7 1.1 5.4-4.8-2.7-4.8 2.7 1.1-5.4-4-3.7 5.4-.6z"/></svg><span data-t>Sky</span></button><button role="tab" data-tab="labels" id="mt-labels" aria-controls="mp-labels" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7.5V5h12v2.5M10 5v13M7.5 18h5"/><path d="M15 12.5V11h6v1.5M18 11v7"/></svg><span data-t>Labels</span></button><button role="tab" data-tab="ground" id="mt-ground" aria-controls="mp-ground" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 18.5 9 8l4 6 2.5-3.5 6 8z"/><circle cx="17" cy="6" r="1.8"/></svg><span data-t>Ground</span></button><button role="tab" data-tab="when" id="mt-when" aria-controls="mp-when" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.4 2"/></svg><span data-t>Time &amp; place</span></button><button role="tab" data-tab="setup" id="mt-setup" aria-controls="mp-setup" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M18 7h2M4 17h2M11 17h9"/><circle cx="15.5" cy="7" r="2.3"/><circle cx="8.5" cy="17" r="2.3"/></svg><span data-t>Setup</span></button></nav>
   </section>
+
+  <div id="quick" class="glass" role="dialog" aria-label="Quick settings" data-t-attr="aria-label" hidden>
+    <div id="quickBody"></div>
+    <div class="btns"><button class="btn sm" id="quickAll" data-t>All settings</button><button class="btn sm pri" id="quickDone" data-t>Done</button></div>
+  </div>
 
   <section class="sheet glass tall" id="tonight" aria-label="Tonight" data-t-attr="aria-label">
     <header class="wrap"><h2 data-t>Tonight</h2><button class="ib" data-close aria-label="Close" data-t-attr="aria-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
@@ -359,6 +467,33 @@ select.lang{font:inherit;font-size:16px;color:var(--ink);background:rgba(255,255
     </div>
   </div>
   <div id="toast" class="glass"></div>
+</div>
+<div id="yard" hidden>
+  <header><h2 data-t>Your own horizon</h2><button class="ib glass" id="yX" aria-label="Close" data-t-attr="aria-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
+  <div class="yp" id="yStart">
+    <p data-t>Put your own trees and rooftops round the sky. Then Tonight can tell you when a planet clears them.</p>
+    <button class="ybig" id="yCam"><b data-t>Turn with the camera</b><span data-t>Stand outside in daylight and turn once around.</span></button>
+    <button class="ybig" id="yPhoto"><b data-t>Use a panorama photo</b><span data-t>Pick one from your phone, such as a sweep made in the camera app.</span></button>
+    <button class="ybig" id="yDraw"><b data-t>Draw it by hand</b><span data-t>Trace the skyline with your finger, looking around you.</span></button>
+    <input type="file" id="yFile" accept="image/*" hidden>
+    <p class="note" data-t>The picture stays on this device. It isn’t uploaded anywhere.</p>
+  </div>
+  <div class="yp" id="ySweep" hidden>
+    <div class="yring"><canvas id="yRing" width="480" height="480"></canvas><div id="yPct"></div></div>
+    <p id="yHint" aria-live="polite"></p>
+    <div class="btns"><button class="btn" id="yStop" data-t>Cancel</button><button class="btn pri" id="yDone" data-t disabled>Finish</button></div>
+  </div>
+  <div class="yp" id="yEdit" hidden>
+    <p class="note" id="yTip"></p>
+    <div class="yview"><canvas id="yStrip"></canvas></div>
+    <div class="seg" id="yMode" role="group"><button data-m="move" aria-pressed="true" data-t>Look around</button><button data-m="draw" aria-pressed="false" data-t>Fix the line</button></div>
+    <div id="yPhotoOpts" hidden>
+      <div class="ls"><label for="yWide" data-t>Covers</label><input type="range" id="yWide" min="60" max="360" step="1"><output></output></div>
+      <div class="ls"><label for="yLevel" data-t>Horizon height</label><input type="range" id="yLevel" min="-25" max="25" step="0.25"><output></output></div>
+    </div>
+    <div class="ls"><label for="yTurn" data-t>Turn</label><input type="range" id="yTurn" min="-180" max="180" step="0.5"><output></output></div>
+    <div class="btns"><button class="btn" id="yAuto" data-t>Find the line for me</button><button class="btn" id="yBack" data-t>Back</button><button class="btn pri" id="ySave" data-t>Save</button></div>
+  </div>
 </div>
 <div id="guide" hidden>
   <div id="gRing"></div>

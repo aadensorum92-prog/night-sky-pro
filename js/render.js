@@ -1,7 +1,7 @@
 import { RIDGE_GLSL } from './horizon.js';
 import { ArtLayer } from './art.js';
 import { IssLayer } from './iss.js';
-import { Landscape, LAND_FS } from './landscape.js';
+import { Landscape, LAND_FS, MIRROR_STAR_FS } from './landscape.js';
 import { PhotoLayer } from './photos.js';
 
 // WebGL2 renderer: sky background, Milky Way, stars, deep-sky objects, planets, Moon, Sun, ground.
@@ -27,11 +27,54 @@ float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * 
 float fbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 5; i++){ s += a * vnoise(p); p = p * 2.03 + 17.1; a *= 0.5; } return s; }
 `;
 
+// The colour of the sky itself: airglow, twilight, moonlight, town glow and the Milky Way. Lakes and the sea use it too.
+export const SKY_GLSL = `
+uniform sampler2D uMW; uniform sampler2D uMWB; uniform float uBand; uniform float uMWI; uniform mat3 uGal;
+uniform vec3 uZen; uniform vec3 uHor; uniform vec3 uGlow; uniform vec3 uSunE; uniform vec3 uMoonE; uniform vec3 uMoonC; uniform vec3 uCity; uniform float uAir;
+const float PI_ = 3.14159265;
+vec3 skyBase(vec3 e){
+  float a0 = abs(e.z);
+  vec3 col = mix(vec3(0.0035, 0.0055, 0.011), vec3(0.016, 0.022, 0.036), exp(-a0 * 7.0)) * uAir;
+  col += mix(uZen, uHor, pow(1.0 - a0, 5.0));
+  vec2 s = normalize(uSunE.xy + vec2(1e-5, 0.0)), v = normalize(e.xy + vec2(1e-5, 0.0));
+  float near = max(0.5 + 0.5 * dot(s, v), 0.0), high = max(uSunE.z, 0.0);
+  col += uGlow * (exp(-a0 * 5.5) * pow(near, 3.5) * (1.0 - high) + 0.35 * pow(max(dot(e, uSunE), 0.0), 24.0));
+  float m = max(dot(e, uMoonE), 0.0);
+  col += uMoonC * (0.55 + 0.45 * exp(-a0 * 4.0) + 0.9 * pow(m, 10.0) + 1.6 * pow(m, 160.0));
+  float w = 0.80 + 0.20 * sin(atan(e.x, e.y) * 2.0 + 0.7) * sin(atan(e.x, e.y) + 2.1);
+  col += uCity * (0.30 + 1.15 * exp(-a0 * 4.2) + 0.8 * exp(-a0 * 16.0)) * w;
+  return col;
+}
+// NASA's map of 1.7 billion stars, laid out along the galaxy, with a finer strip for the band itself
+vec3 galaxy(vec3 j){
+  vec3 g = uGal * j;
+  float u = atan(g.y, g.x) / (2.0 * PI_) + 0.5, b = asin(clamp(g.z, -1.0, 1.0));
+  float w = fract(u), w2 = fract(u + 0.5);   // choose the mip level by hand, so the join opposite the centre stays invisible
+  float dx = abs(dFdx(w)) < abs(dFdx(w2)) ? dFdx(w) : dFdx(w2), dy = abs(dFdy(w)) < abs(dFdy(w2)) ? dFdy(w) : dFdy(w2);
+  float v = 0.5 - b / PI_, vx = dFdx(v), vy = dFdy(v);
+  vec3 c = textureGrad(uMW, vec2(w, v), vec2(dx, vx), vec2(dy, vy)).rgb;
+  float k = uBand * (1.0 - smoothstep(0.40, 0.50, abs(b)));
+  if (k > 0.0) c = mix(c, textureGrad(uMWB, vec2(w, 0.5 - b * 3.0 / PI_), vec2(dx, vx * 3.0), vec2(dy, vy * 3.0)).rgb, k);
+  return c;
+}
+vec3 galaxyLight(vec3 c){ c = max(c - 0.055, 0.0) / 0.945; float l = dot(c, vec3(0.3, 0.5, 0.2)); vec3 x = max(mix(vec3(l), c, 1.18), 0.0) * (0.13 + 1.15 * l) * uMWI; return x / (1.0 + 0.38 * x); }
+`;
+export const SKY_UNIFORMS = (gl, u, f, R) => {
+  const L = f.light;
+  gl.uniform3fv(u.uZen, L.zen); gl.uniform3fv(u.uHor, L.hor); gl.uniform3fv(u.uGlow, L.glow); gl.uniform3fv(u.uSunE, L.sunE);
+  gl.uniform3fv(u.uMoonE, L.moonE); gl.uniform3fv(u.uMoonC, L.moonC); gl.uniform3fv(u.uCity, L.city); gl.uniform1f(u.uAir, L.air);
+  gl.uniformMatrix3fv(u.uGal, false, cm(f.gal)); gl.uniform1f(u.uMWI, f.mw * L.mw);
+  const g = R.bandT ? Math.min(1, (performance.now() - R.bandT) / 600) : 0; if (g > 0 && g < 1) R.fading = true; gl.uniform1f(u.uBand, g);
+  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, R.texMWB); gl.uniform1i(u.uMWB, 2);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, R.texMW); gl.uniform1i(u.uMW, 0);
+};
+
 const BG_FS = `#version 300 es
 precision highp float;
 ${INV}
 ${NOISE}
-uniform sampler2D uMW; uniform float uMWI; uniform mat3 uGal; uniform float uRadPx; uniform float uMlim;
+${SKY_GLSL}
+uniform float uRadPx; uniform float uMlim;
 uniform float uFaint; uniform float uExt; uniform float uBright;
 out vec4 o;
 const float PI = 3.14159265;
@@ -58,17 +101,11 @@ void main(){
   vec3 j = uCamToJ * d;
   vec3 e = uCamToEnu * d;
   float alt = e.z;
-  // night sky: very dark blue with faint airglow toward the horizon
-  float a0 = abs(alt);
-  vec3 col = mix(vec3(0.0035, 0.0055, 0.011), vec3(0.016, 0.022, 0.036), exp(-a0 * 7.0));
-  float X = 1.0 / (a0 + 0.025 * exp(-11.0 * a0));
+  float a0 = abs(alt), X = 1.0 / (a0 + 0.025 * exp(-11.0 * a0));
   float ext = exp(-uExt * 0.25 * (min(X, 40.0) - 1.0));
-  // Milky Way
-  vec3 g = uGal * j;
-  float l = atan(g.y, g.x), b = asin(clamp(g.z, -1.0, 1.0));
-  vec3 mw = texture(uMW, vec2(l / (2.0 * PI) + 0.5, 0.5 - b / PI)).rgb;
-  float mwl = dot(mw, vec3(0.333));
-  col += pow(mw, vec3(1.7)) * uMWI * ext;
+  vec3 mw = galaxy(j);
+  float mwl = clamp((dot(mw, vec3(0.333)) - 0.05) * 0.9, 0.0, 1.0);
+  vec3 col = skyBase(e) + galaxyLight(mw) * ext;
   // faint unresolved stars, density follows the Milky Way
   if (uFaint > 0.0) {
     vec3 a = abs(j); vec2 uv; float face;
@@ -86,7 +123,7 @@ void main(){
     }
     col += s * uFaint * uBright * ext;
   }
-  o = vec4(col, 1.0);
+  o = vec4(col + (h12(gl_FragCoord.xy) - 0.5) / 255.0, 1.0); // a trace of grain, so smooth glows show no steps
 }`;
 
 const GROUND_FS = `#version 300 es
@@ -240,7 +277,7 @@ precision highp float;
 ${NOISE}
 in vec2 vL;
 uniform int uKind; uniform vec3 uSun; uniform vec3 uPole; uniform vec3 uCol; uniform float uFlat;
-uniform float uGain; uniform sampler2D uTex; uniform float uRpx; uniform float uEarth;
+uniform float uGain; uniform sampler2D uTex; uniform float uRpx; uniform float uEarth; uniform float uLon0;
 out vec4 o;
 const float PI = 3.14159265;
 vec3 ringCol(float rho){
@@ -304,11 +341,20 @@ void main(){
       albedo = mix(vec3(0.55, 0.28, 0.16), vec3(0.85, 0.48, 0.30), smoothstep(0.35, 0.65, m));
       albedo = mix(albedo, vec3(0.95), smoothstep(1.15, 1.3, abs(lat)));
     }
-    float limb = 0.55 + 0.45 * n.z;
+    vec3 night = vec3(0.0);
+    if (uKind == 6) {                 // Earth: day side above, city lights below in the same picture
+      float u = 0.5 + (lon + uLon0) / (2.0 * PI), v = 0.5 - lat / PI, w = fract(u), w2 = fract(u + 0.5);
+      vec2 gx = vec2(abs(dFdx(w)) < abs(dFdx(w2)) ? dFdx(w) : dFdx(w2), dFdx(v) * 0.5), gy = vec2(abs(dFdy(w)) < abs(dFdy(w2)) ? dFdy(w) : dFdy(w2), dFdy(v) * 0.5);
+      albedo = textureGrad(uTex, vec2(w, clamp(v, 0.004, 0.996) * 0.5), gx, gy).rgb * 1.15;
+      float haze = pow(1.0 - n.z, 3.0); albedo = mix(albedo, vec3(0.45, 0.66, 1.0), 0.12 + 0.6 * haze);
+      night = textureGrad(uTex, vec2(w, 0.5 + clamp(v, 0.004, 0.996) * 0.5), gx, gy).rgb * vec3(1.0, 0.82, 0.55) * (1.0 - smoothstep(-0.12, 0.05, dot(n, uSun))) * 0.8;
+    }
+    float limb = uKind == 6 ? 0.8 + 0.2 * n.z : 0.55 + 0.45 * n.z;
     float lit = lam * term;
     if (uKind == 1) lit = max(lit, 0.0) * 1.1 + uEarth * (1.0 - term) * 0.02;
-    c = albedo * lit * limb * inside;
+    c = (albedo * lit * limb + night) * inside;
     alpha = inside;
+    if (uKind == 6) { float r = sqrt(dot(p, p)); vec3 nn = vec3(p / max(r, 1e-3), 0.0); float air = exp(-(r - 1.0) * 38.0) * step(1.0, r) * smoothstep(-0.15, 0.4, dot(nn, uSun)) * 0.55; c += vec3(0.35, 0.6, 1.0) * air * (1.0 - inside); }
     if (uKind == 3) {                 // rings
       vec3 rp = vec3(q, 0.0);
       if (abs(P.z) > 1e-4) {
@@ -381,7 +427,8 @@ export class Renderer {
     this.tri = this.buf(new Float32Array([-1, -1, 3, -1, -1, 3]));
     this.quad = this.buf(new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]));
     this.nStars = 0; this.nDso = 0;
-    this.texMW = this.tex1();
+    this.texMW = this.tex1(); this.texMWB = this.tex1(); this.bandT = 0; this.fading = false;
+    this.texEarth = null;
     this.texMoon = this.tex1();
     this.starVao = null;
     this.planetVao = this.makeStarVao(16);
@@ -406,14 +453,17 @@ export class Renderer {
     return t;
   }
   setImage(which, img, repeat) {
-    const gl = this.gl, t = which === 'mw' ? this.texMW : this.texMoon;
-    gl.bindTexture(gl.TEXTURE_2D, t);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, img);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, which === 'moon' ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+    const gl = this.gl; if (which === 'earth' && !this.texEarth) this.texEarth = this.tex1();
+    const t = { mw: this.texMW, band: this.texMWB, moon: this.texMoon, earth: this.texEarth }[which], max = gl.getParameter(gl.MAX_TEXTURE_SIZE); let src = img;
+    if (img.width > max) { src = document.createElement('canvas'); src.width = max; src.height = Math.round(img.height * max / img.width); src.getContext('2d').drawImage(img, 0, 0, src.width, src.height); }
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, src);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    if (which === 'moon') gl.generateMipmap(gl.TEXTURE_2D);
+    if (which === 'band') this.bandT = performance.now();
   }
   makeStarVao(cap) {
     const gl = this.gl, s = this.star, vao = gl.createVertexArray();
@@ -484,7 +534,7 @@ export class Renderer {
     const gl = this.gl, W = this.W, H = this.H, dpr = this.dpr;
     gl.viewport(0, 0, W, H);
     gl.disable(gl.DEPTH_TEST);
-    const kDev = f.k * dpr;
+    const kDev = f.k * dpr; this.fading = false;
     const radPx = f.radPerPx / dpr; // radians per device pixel at centre
     const uCJ = cm(f.camToJ), uCE = cm(f.camToEnu), uC = cm(f.jToCam), uE = cm(f.jToEnu);
     if (f.camera) { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); }
@@ -492,10 +542,8 @@ export class Renderer {
       const b = this.bg; gl.useProgram(b.p); gl.disable(gl.BLEND);
       gl.uniform2f(b.u.uRes, W, H); gl.uniform1f(b.u.uK, kDev);
       gl.uniformMatrix3fv(b.u.uCamToJ, false, uCJ); gl.uniformMatrix3fv(b.u.uCamToEnu, false, uCE);
-      gl.uniformMatrix3fv(b.u.uGal, false, cm(f.gal));
-      gl.uniform1f(b.u.uMWI, f.mw); gl.uniform1f(b.u.uRadPx, radPx); gl.uniform1f(b.u.uMlim, f.mlim);
+      SKY_UNIFORMS(gl, b.u, f, this); gl.uniform1f(b.u.uRadPx, radPx); gl.uniform1f(b.u.uMlim, f.mlim);
       gl.uniform1f(b.u.uFaint, f.faint); gl.uniform1f(b.u.uExt, f.ext); gl.uniform1f(b.u.uBright, f.bright);
-      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.texMW); gl.uniform1i(b.u.uMW, 0);
       this.fullscreen(b);
     }
     // constellation artwork, under the stars
@@ -535,10 +583,11 @@ export class Renderer {
       const b = this.body; gl.useProgram(b.p);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       gl.uniform2f(b.u.uRes, W, H);
-      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.texMoon); gl.uniform1i(b.u.uTex, 1);
+      gl.activeTexture(gl.TEXTURE1); gl.uniform1i(b.u.uTex, 1);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.quad);
       gl.enableVertexAttribArray(b.a.aP); gl.vertexAttribPointer(b.a.aP, 2, gl.FLOAT, false, 0, 0);
       for (const d of f.discs) {
+        gl.bindTexture(gl.TEXTURE_2D, d.kind === 6 && this.texEarth ? this.texEarth : this.texMoon); gl.uniform1f(b.u.uLon0, d.lon0 || 0);
         gl.uniform2f(b.u.uCenter, d.x * dpr, d.y * dpr); gl.uniform1f(b.u.uR, d.r * dpr);
         gl.uniform1f(b.u.uExtent, d.extent); gl.uniform1i(b.u.uKind, d.kind);
         gl.uniform3fv(b.u.uSun, d.sun); gl.uniform3fv(b.u.uPole, d.pole); gl.uniform3fv(b.u.uCol, d.col);
@@ -557,10 +606,31 @@ export class Renderer {
       gl.uniform2f(g.u.uRes, W, H); gl.uniform1f(g.u.uK, kDev);
       gl.uniformMatrix3fv(g.u.uCamToJ, false, uCJ); gl.uniformMatrix3fv(g.u.uCamToEnu, false, uCE);
       gl.uniform1f(g.u.uRadPx, radPx); gl.uniform1f(g.u.uAlpha, f.ground.alpha);
-      if (land) this.land.bind(f.ground.light); else gl.uniform3fv(g.u.uSky, f.groundLight || [0, 0, 0]);
+      if (land) this.land.bind(f.ground.light, f, this); else gl.uniform3fv(g.u.uSky, f.groundLight || [0, 0, 0]);
       this.fullscreen(g);
+      if (land && this.land.water && f.mirror) this.mirrorStars(f, uCJ, uCE, uE, kDev, W, H, dpr);
     }
     gl.disable(gl.BLEND);
+  }
+  // the brighter stars and the planets again, upside down in the water
+  mirrorStars(f, uCJ, uCE, uE, kDev, W, H, dpr) {
+    const gl = this.gl, s = this.mirror || (this.mirror = compile(gl, STAR_VS, MIRROR_STAR_FS(INV))); gl.useProgram(s.p);
+    gl.blendFunc(gl.ONE, gl.ONE); this.land.map(s.u);
+    gl.uniformMatrix3fv(s.u.uC, false, cm(f.mirror)); gl.uniformMatrix3fv(s.u.uE, false, uE); gl.uniformMatrix3fv(s.u.uCamToEnu, false, uCE);
+    gl.uniform1f(s.u.uK, kDev); gl.uniform2f(s.u.uRes, W, H); gl.uniform1f(s.u.uMlim, f.mlim); gl.uniform1f(s.u.uDpr, dpr); gl.uniform1f(s.u.uBright, f.bright);
+    gl.uniform1f(s.u.uExt, f.ext); gl.uniform1f(s.u.uSize, f.starSize); gl.uniform1f(s.u.uAlpha, f.ground.alpha);
+    if (this.nStars) { this.bindStars(this.starVao, s); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.starCount(f.mlim + 1)); }
+    if (f.points && f.points.n) { this.bindStars(this.planetVao, s); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, f.points.n); }
+    gl.bindVertexArray(null);
+  }
+  bindStars(v, s) { // the same star data, wired to the mirror program
+    const gl = this.gl;
+    if (!v.mvao) {
+      v.mvao = gl.createVertexArray(); gl.bindVertexArray(v.mvao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.quad); gl.enableVertexAttribArray(s.a.aCorner); gl.vertexAttribPointer(s.a.aCorner, 2, gl.FLOAT, false, 0, 0);
+      for (const [name, b, n] of [['aPos', v.pos, 3], ['aMag', v.mag, 1], ['aCol', v.col, 3], ['aFade', v.fade, 1]]) { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.enableVertexAttribArray(s.a[name]); gl.vertexAttribPointer(s.a[name], n, gl.FLOAT, false, 0, 0); gl.vertexAttribDivisor(s.a[name], 1); }
+    }
+    gl.bindVertexArray(v.mvao);
   }
   fullscreen(prog) {
     const gl = this.gl;

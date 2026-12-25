@@ -1,4 +1,5 @@
 // The Tonight screen: what is up tonight, satellite passes, rocket launches, upcoming sky events, and alerts.
+import { yardHeight } from './backyard.js';
 import { computeSky, mvec, vec, D2R, R2D, moonPhaseName } from './astro.js';
 import { sat, observer, visiblePasses, sunAltAt } from './satellites.js';
 import { LCH, loadLaunches, launchVisibility, providerGroup, timeKnown } from './launches.js';
@@ -172,7 +173,8 @@ function renderSky(body, loc, now) {
   if (!N.planets.length) body.append(h('p', 'note', t('No bright planets are well placed tonight.')));
   for (const p of N.planets.sort((a, b) => a.mag - b.mag)) {
     const span = p.first && p.last && p.last - p.first > 20 * MIN ? t('Visible {a}–{b}', { a: fmtTime(p.first), b: fmtTime(p.last) }) : t('Briefly visible around {a}', { a: fmtTime(p.ms) });
-    body.append(item(t(p.name), [span, t('Best at {time}: {alt}° high in the {dir}', { time: fmtTime(p.ms), alt: Math.round(p.alt), dir: dirWord(p.az) }), t('Brightness: magnitude {m}', { m: p.mag.toFixed(1) })],
+    const yard = yardLine(p, loc);
+    body.append(item(t(p.name), [span, yard, t('Best at {time}: {alt}° high in the {dir}', { time: fmtTime(p.ms), alt: Math.round(p.alt), dir: dirWord(p.az) }), t('Brightness: magnitude {m}', { m: p.mag.toFixed(1) })],
       [btn(t('Show in sky'), () => A.show({ body: p.id, name: t(p.name), time: Math.abs(p.ms - now) < 30 * MIN || (now > p.first && now < p.last) ? null : p.ms, fov: 40 }))], { icon: 'planet' }));
   }
   // the next few things worth knowing
@@ -185,6 +187,24 @@ function renderSky(body, loc, now) {
   }
   if (!UI.passes && !UI.passesBusy && sat.list.length) computePasses(loc, now);
   if (LCH.status === 'idle') getLaunches();
+}
+
+// With your own horizon saved: when a planet clears your trees and roofs, and when it goes behind them again.
+function yardLine(p, loc) {
+  if (yardHeight(0) === null || !p.first) return null;
+  const seen = ms => { const q = altOf(ms, p.id, loc); return q.alt > yardHeight(q.az); }, step = 5 * MIN;
+  const edge = (a, b) => { const up = seen(b); for (let i = 0; i < 12; i++) { const m = (a + b) / 2; if (seen(m) === up) b = m; else a = m; } return (a + b) / 2; };
+  let from = null, to = null, was = seen(p.first), longest = null;
+  if (was) from = p.first;
+  for (let ms = p.first + step; ms <= p.last + step; ms += step) {
+    const is = ms <= p.last && seen(ms);
+    if (is && !was) from = edge(ms - step, ms);
+    if (!is && was) { to = ms > p.last ? p.last : edge(ms - step, ms); if (!longest || to - from > longest[1] - longest[0]) longest = [from, to]; }
+    was = is;
+  }
+  if (!longest || longest[1] - longest[0] < 5 * MIN) return t('Stays behind your horizon all night');
+  const [a, b] = longest, late = a > p.first + 4 * MIN, early = b < p.last - 4 * MIN;
+  return late && early ? t('Clears your horizon at {a}, gone behind it at {b}', { a: fmtTime(a), b: fmtTime(b) }) : late ? t('Clears your horizon at {a}', { a: fmtTime(a) }) : early ? t('Goes behind your horizon at {b}', { b: fmtTime(b) }) : t('Clear of your horizon the whole time');
 }
 
 const satName = s => s.train ? s.train.name : s.label;
@@ -229,6 +249,7 @@ function renderPasses(body, loc, now) {
       live ? t('Passing over now!') : `${when(v.start.t)} · ${countdown(v.start.t)}`,
       t('Appears {a} in the {d1}, highest {m}° in the {d2}, disappears in the {d3}', { a: fmtTime(v.start.t), d1: dirWord(v.start.az), m: Math.round(p.maxAlt), d2: dirWord(p.max.az), d3: dirWord(v.end.az) }),
       `${t('Brightness')}: ${v.mag.toFixed(1)} (${brightWord(v.mag)}) · ${Math.max(1, Math.round((v.end.t - v.start.t) / MIN))} min`,
+      yardHeight(0) !== null && p.maxAlt < yardHeight(p.max.az) ? t('Hidden behind your horizon') : null,
       s.train ? t('{n} satellites in a line, launched {d}', { n: s.train.count, d: new Date(s.train.launchMs).toLocaleDateString(locale(), { month: 'short', day: 'numeric' }) }) : null,
     ];
     const r = { id: `pass:${s.norad}:${Math.round(v.start.t / MIN)}`, t: v.start.t - alertSettings().lead * MIN, at: v.start.t, title: t('{name} pass soon', { name }), body: lines[1], kind: 'pass' };

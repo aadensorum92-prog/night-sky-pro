@@ -3,7 +3,7 @@
 // Horizon frame is East-North-Up (ENU).
 
 export const D2R = Math.PI / 180, R2D = 180 / Math.PI;
-const AU_KM = 149597870.7, EARTH_R = 6378.137;
+export const AU_KM = 149597870.7; const EARTH_R = 6378.137;
 
 export function vec(raDeg, decDeg) {
   const a = raDeg * D2R, d = decDeg * D2R, c = Math.cos(d);
@@ -37,7 +37,7 @@ const rotY = a => { const c = Math.cos(a), s = Math.sin(a); return [c, 0, s, 0, 
 const rotZ = a => { const c = Math.cos(a), s = Math.sin(a); return [c, -s, 0, s, c, 0, 0, 0, 1]; };
 
 export const jd = date => date.getTime() / 86400000 + 2440587.5;
-const DT = 69.2 / 86400; // TT - UT (days), good for the 2020s
+export const DT = 69.2 / 86400; // TT - UT (days), good for the 2020s
 
 export function gmstDeg(jdUT) {
   const d = jdUT - 2451545.0, T = d / 36525;
@@ -64,7 +64,7 @@ export const EQ2GAL = [-0.0548755604, -0.8734370902, -0.4838350155,
   -0.8676661490, -0.1980763734, 0.4559837762];
 
 const EPS0 = 23.43928 * D2R;
-const eclToEq = v => {
+export const eclToEq = v => {
   const c = Math.cos(EPS0), s = Math.sin(EPS0);
   return [v[0], c * v[1] - s * v[2], s * v[1] + c * v[2]];
 };
@@ -109,7 +109,7 @@ function jupSat(name, T) {
   return [r * Math.cos(lat) * Math.cos(lon), r * Math.cos(lat) * Math.sin(lon), r * Math.sin(lat)];
 }
 
-function helio(name, T) { // heliocentric ecliptic J2000, AU
+export function helio(name, T) { // heliocentric ecliptic J2000, AU
   if (name === 'jupiter' || name === 'saturn') return jupSat(name, T);
   const k = EL[name];
   const a = k[0] + k[1] * T, e = k[2] + k[3] * T, I = (k[4] + k[5] * T) * D2R;
@@ -158,7 +158,7 @@ const MB = [ // D M M' F sum_b
   [0, 1, 1, -1, -1410], [0, 1, 0, -1, -1344], [1, 0, 0, -1, -1335], [0, 0, 3, 1, 1107],
   [4, 0, 0, -1, 1021], [4, 0, -1, 1, 833]];
 
-function moonEcl(T) {
+export function moonEcl(T) {
   const n = x => ((x % 360) + 360) % 360 * D2R;
   const Lp = n(218.3164477 + 481267.88123421 * T - 0.0015786 * T * T + T ** 3 / 538841);
   const D = n(297.8501921 + 445267.1114034 * T - 0.0018819 * T * T + T ** 3 / 545868);
@@ -183,7 +183,7 @@ function moonEcl(T) {
 }
 
 // Physical data: radius km, magnitude function (r, delta AU, phase angle deg)
-const PLANETS = [
+export const PLANETS = [
   { id: 'mercury', name: 'Mercury', R: 2439.7, col: [0.78, 0.74, 0.70], mag: (r, d, i) => -0.42 + 5 * Math.log10(r * d) + 0.038 * i - 0.000273 * i * i + 0.000002 * i ** 3 },
   { id: 'venus', name: 'Venus', R: 6051.8, col: [1.0, 0.96, 0.86], mag: (r, d, i) => -4.40 + 5 * Math.log10(r * d) + 0.0009 * i + 0.000239 * i * i - 0.00000065 * i ** 3 },
   { id: 'mars', name: 'Mars', R: 3389.5, col: [0.95, 0.55, 0.36], mag: (r, d, i) => -1.52 + 5 * Math.log10(r * d) + 0.016 * i },
